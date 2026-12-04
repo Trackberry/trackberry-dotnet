@@ -1,0 +1,11 @@
+# Files openapi-generator skips (bin/regenerate copies this into its output).
+# Only src/Trackberry/{Api,Client,Extensions,Logging,Model} is kept; the rest is
+# skipped to keep the run short.
+docs/**
+src/Trackberry.Test/**
+README.md
+appveyor.yml
+.travis.yml
+git_push.sh
+# Callable methods for the webhook events, which the API calls, not the client.
+src/Trackberry/Api/DefaultApi.cs

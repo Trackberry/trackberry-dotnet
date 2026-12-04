@@ -1,0 +1,39 @@
+version: 2
+updates:
+# openapi-generator, whose version lives in generator/pom.xml (a pom nothing
+# builds). The bump PR fails the "Generated code" check until someone runs
+# bin/regenerate on its branch and pushes: read the diff before merging, since a
+# new generator can change the public API.
+- package-ecosystem: maven
+  directory: "/generator"
+  schedule:
+    interval: weekly
+    day: monday
+    time: "04:00"
+  open-pull-requests-limit: 1
+# The runtime dependencies (the generated code's) and the test packages.
+- package-ecosystem: nuget
+  directory: "/"
+  schedule:
+    interval: weekly
+    day: monday
+    time: "04:00"
+  open-pull-requests-limit: 10
+  groups:
+    test:
+      patterns: ["Microsoft.NET.Test.Sdk", "xunit*"]
+# The Prism mock server of the smoke tests.
+- package-ecosystem: npm
+  directory: "/prism"
+  schedule:
+    interval: weekly
+    day: monday
+    time: "04:00"
+  open-pull-requests-limit: 1
+- package-ecosystem: github-actions
+  directory: "/"
+  schedule:
+    interval: weekly
+    day: monday
+    time: "04:00"
+  open-pull-requests-limit: 10

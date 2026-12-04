@@ -1,0 +1,13 @@
+# openapi-generator options for the C# SDK (generator csharp, library generichost).
+# Kept in step with sdk/openapi-generator/csharp.yaml in the Trackberry
+# repository, whose docs/sdk.md explains each option.
+packageName: Trackberry
+targetFramework: net8.0
+nullableReferenceTypes: true
+# The API adds enum values without a new version: an unknown one reads as
+# UnknownDefaultOpenApi instead of throwing.
+enumUnknownDefaultCase: true
+useDateTimeOffset: true
+validatable: false
+equatable: false
+hideGenerationTimestamp: true
