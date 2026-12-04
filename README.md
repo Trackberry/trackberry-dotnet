@@ -21,11 +21,11 @@ using Trackberry.Model;
 using var trackberry = new TrackberryClient("tb_...");  // or new TrackberryClient() to read TRACKBERRY_API_TOKEN
 
 // Every shipment ready for the ERP or changed since its last export, page after page.
-await foreach (var shipment in trackberry.ListAllAsync(after => trackberry.Shipments.ListShipmentsAsync(
+await foreach (var shipment in trackberry.ListAllAsync((after, ct) => trackberry.Shipments.ListShipmentsAsync(
     erpStatus: new List<string> { "ready", "changed_since_export" },
     updatedAfter: "2026-12-01T00:00:00Z",
     limit: 100,
-    startingAfter: after)))
+    startingAfter: after, cancellationToken: ct)))
 {
     // The shipment as the ERP should import it.
     var consignment = (await trackberry.Shipments.GetErpConsignmentAsync(shipment.Id)).Ok()!;
@@ -94,7 +94,7 @@ catch (NotFoundException e)
 }
 ```
 
-A network failure after the retries surfaces as `HttpRequestException`, a try that took longer than `Timeout` as `TimeoutException`.
+A network failure after the retries surfaces as `HttpRequestException`, a try that took longer than `Timeout` (the whole answer, body included) as `TimeoutException`.
 
 ## Retries and idempotency
 
@@ -116,14 +116,14 @@ if (response.IsIdempotentReplay())
     Console.WriteLine($"Already done by request {response.OriginalRequestId()}");
 ```
 
-Three operations handle the key their own way (shared by the organization's tokens, no `Idempotent-Replayed` header) and get no automatic key: `TrackShipmentAsync` (the key is a required argument), `UploadDocumentAsync` and `SimulateShipmentEventAsync`. Pass a key to `UploadDocumentAsync` (your own line id, say) to have it retried safely; without one it is sent once. A key reused with a different request throws an `IdempotencyException` with code `idempotency_key_reused`; an answer too large to keep throws one with code `idempotency_response_too_large` and the object's URL in `Location`.
+Three operations handle the key their own way (shared by the organization's tokens, no `Idempotent-Replayed` header) and get no automatic key: `TrackShipmentAsync` (the key is a required argument), `UploadDocumentAsync` and `SimulateShipmentEventAsync`. Two more keep the key on the delivery they make, for 30 days, and send no `Idempotent-Replayed` either: `SendWebhookTestEventAsync` and `RedeliverWebhookDeliveryAsync`. They do get an automatic key, which only makes their own retries safe; `IsIdempotentReplay()` is always false on these five. Pass a key to `UploadDocumentAsync` (your own line id, say) to have it retried safely; without one it is sent once. A key reused with a different request throws an `IdempotencyException` with code `idempotency_key_reused`; an answer too large to keep throws one with code `idempotency_response_too_large` and the object's URL in `Location`.
 
 ## Pagination
 
-`ListAllAsync` walks a paged list: it passes the last item's id as `startingAfter` while `has_more` is true. Give it the call for one page and pass the cursor through:
+`ListAllAsync` walks a paged list: it passes the last item's id as `startingAfter` while `has_more` is true. Give it the call for one page and pass the cursor and the cancellation token through, so cancelling stops a page in flight too:
 
 ```csharp
-await foreach (var company in trackberry.ListAllAsync(after => trackberry.Companies.ListCompaniesAsync(q: "fruit", startingAfter: after)))
+await foreach (var company in trackberry.ListAllAsync((after, ct) => trackberry.Companies.ListCompaniesAsync(q: "fruit", startingAfter: after, cancellationToken: ct)))
     Console.WriteLine(company.Name);
 ```
 
@@ -150,6 +150,9 @@ app.MapPost("/trackberry/webhooks", async (HttpRequest request) =>
         return Results.BadRequest();
     }
 
+    if (evt.Test == true)
+        return Results.Ok();  // A test delivery from settings: its data is made up, do not act on it.
+
     switch (evt.Data)
     {
         case Trackberry.Model.ShipmentErpReadyRequest ready:
@@ -160,7 +163,7 @@ app.MapPost("/trackberry/webhooks", async (HttpRequest request) =>
 });
 ```
 
-`Webhook.Verify` checks the Standard Webhooks signature (`webhook-id`, `webhook-timestamp`, `webhook-signature`; HMAC-SHA256 keyed with the secret after `whsec_`, compared in constant time) and refuses a timestamp more than 5 minutes from now (`tolerance:` changes it). It returns the event: `Id` (use it to drop duplicate deliveries), `Type`, `CreatedAt`, `ApiVersion`, `Livemode`, `Json`, and `Data`, the generated model for the event's type (`shipment.erp_ready` is `ShipmentErpReadyRequest`). A webhook speaks the API version your organization is pinned to, not the SDK's: when that shape cannot be read as the SDK's model, `Data` is null and `Json` still has the whole event. `Webhook.Sign` makes a valid signature for your own tests.
+`Webhook.Verify` checks the Standard Webhooks signature (`webhook-id`, `webhook-timestamp`, `webhook-signature`; HMAC-SHA256 keyed with the secret after `whsec_`, compared in constant time) and refuses a timestamp more than 5 minutes from now (`tolerance:` changes it). It returns the event: `Id` (use it to drop duplicate deliveries), `Type`, `CreatedAt`, `ApiVersion`, `Livemode`, `Test` (true for a test delivery sent from settings, which you should acknowledge and not act on), `Json`, and `Data`, the generated model for the event's type (`shipment.erp_ready` is `ShipmentErpReadyRequest`). A webhook speaks the API version your organization is pinned to, not the SDK's: when that shape cannot be read as the SDK's model, `Data` is null and `Json` still has the whole event. `Webhook.Sign` makes a valid signature for your own tests.
 
 ## Sandbox
 

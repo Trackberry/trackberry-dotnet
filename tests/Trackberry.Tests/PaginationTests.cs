@@ -17,8 +17,8 @@ public class PaginationTests
         using var client = Clients.Make(fake);
 
         var ids = new List<string>();
-        await foreach (var shipment in client.ListAllAsync(after =>
-            client.Shipments.ListShipmentsAsync(erpStatus: new List<string> { "ready", "changed_since_export" }, limit: 2, startingAfter: after)))
+        await foreach (var shipment in client.ListAllAsync((after, ct) =>
+            client.Shipments.ListShipmentsAsync(erpStatus: new List<string> { "ready", "changed_since_export" }, limit: 2, startingAfter: after, cancellationToken: ct)))
             ids.Add(shipment.Id);
 
         Assert.Equal(new[] { "shp_9", "shp_8", "shp_7" }, ids);
@@ -38,7 +38,7 @@ public class PaginationTests
         using var client = Clients.Make(fake);
 
         var companies = new List<Company>();
-        await foreach (var company in client.ListAllAsync(after => client.Companies.ListCompaniesAsync(startingAfter: after)))
+        await foreach (var company in client.ListAllAsync((after, ct) => client.Companies.ListCompaniesAsync(startingAfter: after, cancellationToken: ct)))
             companies.Add(company);
 
         Assert.Single(companies);
@@ -54,7 +54,7 @@ public class PaginationTests
         using var client = Clients.Make(fake);
 
         var count = 0;
-        await foreach (var _ in client.ListAllAsync(after => client.FreeTime.ListFreeTimeTariffsAsync(startingAfter: after)))
+        await foreach (var _ in client.ListAllAsync((after, ct) => client.FreeTime.ListFreeTimeTariffsAsync(startingAfter: after, cancellationToken: ct)))
             count++;
 
         Assert.Equal(1, count);
@@ -70,7 +70,7 @@ public class PaginationTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
         {
-            await foreach (var _ in client.ListAllAsync(after => client.Shipments.ListShipmentsAsync(startingAfter: after))) { }
+            await foreach (var _ in client.ListAllAsync((after, ct) => client.Shipments.ListShipmentsAsync(startingAfter: after, cancellationToken: ct))) { }
         });
     }
 
@@ -81,7 +81,7 @@ public class PaginationTests
             .Json(HttpStatusCode.OK, Spec.Page("/shipments", new[] { Spec.Item("/shipments", "id", "shp_9"), Spec.Item("/shipments", "id", "shp_8") }, hasMore: true));
         using var client = Clients.Make(fake);
 
-        await foreach (var shipment in client.ListAllAsync(after => client.Shipments.ListShipmentsAsync(startingAfter: after)))
+        await foreach (var shipment in client.ListAllAsync((after, ct) => client.Shipments.ListShipmentsAsync(startingAfter: after, cancellationToken: ct)))
             break;
 
         Assert.Single(fake.Requests);
@@ -98,7 +98,7 @@ public class PaginationTests
         var seen = 0;
         var error = await Assert.ThrowsAsync<InvalidRequestException>(async () =>
         {
-            await foreach (var _ in client.ListAllAsync(after => client.Shipments.ListShipmentsAsync(startingAfter: after)))
+            await foreach (var _ in client.ListAllAsync((after, ct) => client.Shipments.ListShipmentsAsync(startingAfter: after, cancellationToken: ct)))
                 seen++;
         });
 

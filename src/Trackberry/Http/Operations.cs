@@ -12,6 +12,9 @@ namespace Trackberry.Http
         // track_shipment, upload_document and simulate_shipment_event keep their own
         // handling of Idempotency-Key (shared by the organization's tokens, no
         // Idempotent-Replayed header): the SDK never makes one up for them.
+        // send_webhook_test_event and redeliver_webhook_delivery also keep their key
+        // their own way (on the delivery, per endpoint, 30 days), but a random key per
+        // call there only makes that call's retries safe, so they get one.
         private static readonly Regex OwnKeyHandling = new Regex(
             "^(/shipments|/documents|/shipments/[^/]+/simulations)/?$",
             RegexOptions.CultureInvariant | RegexOptions.Compiled);
