@@ -25,9 +25,6 @@ concurrency:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   DOTNET_NOLOGO: '1'
-  # The self-hosted runner can take longer than VSTest's default 90 seconds to
-  # start the test host ("Failed to negotiate protocol").
-  VSTEST_CONNECTION_TIMEOUT: '300'
 
 jobs:
   publish:
