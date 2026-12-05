@@ -14,8 +14,9 @@
     <NoWarn>$(NoWarn);CS1591;CS1573;CS0108;CS0114</NoWarn>
 
     <PackageId>Trackberry</PackageId>
-    <!-- Set by the release workflow from the YYYY.MM.DD.N tag, without leading zeros. -->
-    <Version>0.0.0-dev</Version>
+    <!-- Semantic versioning. The release workflow sets it from the tag (v0.1.0
+         publishes 0.1.0); keep this at the next release's version. -->
+    <Version>0.1.0</Version>
     <Authors>Trackberry</Authors>
     <Company>Trackberry</Company>
     <Product>Trackberry .NET SDK</Product>

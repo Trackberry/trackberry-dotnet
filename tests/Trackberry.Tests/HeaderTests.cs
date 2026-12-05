@@ -21,7 +21,9 @@ public class HeaderTests
         Assert.Equal($"Bearer {Clients.Token}", request.Header("Authorization"));
         Assert.Equal(TrackberryClient.ApiVersion, request.Header("Trackberry-Version"));
         Assert.Matches(@"^\d{4}-\d{2}-\d{2}$", TrackberryClient.ApiVersion);
-        Assert.StartsWith("trackberry-dotnet/", request.Header("User-Agent"));
+        Assert.StartsWith($"trackberry-dotnet/{TrackberryClient.SdkVersion}", request.Header("User-Agent"));
+        // Semantic version: 0.1.0 from the csproj here, the tag without its "v" in a release.
+        Assert.Matches(@"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$", TrackberryClient.SdkVersion);
         Assert.Equal("https://trackberry.com/api/v1/shipments/shp_812", request.Uri.ToString());
         Assert.Null(request.Header("Idempotency-Key"));
     }
