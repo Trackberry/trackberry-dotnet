@@ -10,7 +10,7 @@ The client is generated from the API's OpenAPI document (`openapi/openapi.json`)
 dotnet add package Trackberry
 ```
 
-Targets .NET 8 and later.
+Requires .NET 10 or later.
 
 ## Quick start
 
@@ -202,12 +202,18 @@ Never edit `src/Trackberry/Generated` by hand: CI regenerates it and fails on an
 
 ## Releasing
 
-Versions are `YYYY.MM.DD.N`, like Trackberry's other repositories, tagged without a `v`. NuGet drops leading zeros, so the tag `2026.12.04.1` publishes the package version `2026.12.4.1`. Publishing a GitHub release with such a tag runs `.github/workflows/release.yml`, which builds, tests, packs and pushes to nuget.org.
+Versions follow [semantic versioning](https://semver.org), tagged `vMAJOR.MINOR.PATCH` (`v0.1.0`, or `v0.2.0-rc.1` for a pre-release); the package version is the tag without its `v`. Below 1.0, a minor version adds or changes generated code and a patch version only fixes. From 1.0, a major version is a breaking change or a new pinned `Trackberry-Version`, a minor version adds operations or fields, and a patch version fixes. The API's own date version stays in `Trackberry-Version`.
+
+Publishing a GitHub release with such a tag runs `.github/workflows/release.yml`, which builds, tests, packs and pushes to nuget.org. It refuses a tag that is not semver or whose commit is not on `main`. Before tagging, give the version's CHANGELOG section its release date. The `<Version>` in `src/Trackberry/Trackberry.csproj` only names local builds; the workflow overrides it with the tag.
+
+```sh
+gh release create v0.1.0 --repo Trackberry/trackberry-dotnet --target main --title v0.1.0 --notes-file <notes>
+```
 
 The workflow uses [NuGet trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing): no API key is stored, the workflow exchanges its GitHub OIDC token for a short-lived key with the `NuGet/login` action. Before the first release, the owner sets up:
 
 1. **On nuget.org**, signed in as the `trackberry` account: a trusted publishing policy for repository owner `Trackberry`, repository `trackberry-dotnet`, workflow file `release.yml`, environment `nuget`.
-2. **On GitHub**, in this repository's settings: an environment named `nuget`, restricted to tags matching the release pattern (or to protected branches and tags), with required reviewers if wanted. It holds no secret.
+2. **On GitHub**, in this repository's settings: an environment named `nuget` whose deployment branches and tags are "Selected", with a tag rule `v*` (the release job runs on the tag's ref, so `main` alone would block it), and required reviewers if wanted. It holds no secret. The workflow file that runs is the one in the tagged commit, so the main check guards against mistakes, not against someone with push access: restrict who can create `v*` tags with a tag ruleset (admins only) and/or require reviewers on the environment.
 3. **Optional:** ask nuget.org support to reserve the `Trackberry.` prefix so the package shows as verified.
 
 Until the policy exists, the release workflow fails at the NuGet login step.

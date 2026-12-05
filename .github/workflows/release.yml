@@ -1,8 +1,10 @@
 name: Release
 
 # Publishes the Trackberry package to nuget.org when a GitHub release is
-# published with a YYYY.MM.DD.N tag (no "v"). NuGet drops leading zeros, so the
-# tag 2026.12.04.1 publishes version 2026.12.4.1.
+# published with a semantic version tag: vMAJOR.MINOR.PATCH, optionally with a
+# pre-release suffix (v0.1.0, v0.2.0-rc.1). The package version is the tag
+# without the "v". A tag that is not semver, or whose commit is not on main, is
+# refused before anything is built.
 #
 # NuGet trusted publishing: no stored API key. NuGet/login exchanges this job's
 # GitHub OIDC token for a short-lived key. It needs a trusted publishing policy on
@@ -37,19 +39,34 @@ jobs:
       - name: Version from the tag
         env:
           TAG: ${{ github.event.release.tag_name }}
+          REF: ${{ github.ref }}
         run: |
-          if [[ ! "$TAG" =~ ^([0-9]{4})\.([0-9]{2})\.([0-9]{2})\.([0-9]+)$ ]]; then
-            echo "::error::The release tag '$TAG' is not YYYY.MM.DD.N."
+          semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$'
+          if [[ ! "$TAG" =~ $semver ]]; then
+            echo "::error::The release tag '$TAG' is not vMAJOR.MINOR.PATCH (e.g. v0.1.0 or v0.2.0-rc.1)."
             exit 1
           fi
-          version="$((10#${BASH_REMATCH[1]})).$((10#${BASH_REMATCH[2]})).$((10#${BASH_REMATCH[3]})).$((10#${BASH_REMATCH[4]}))"
+          if [[ "$REF" != "refs/tags/$TAG" ]]; then
+            echo "::error::The workflow runs on $REF, not on the release tag $TAG."
+            exit 1
+          fi
+          version="${TAG#v}"
           echo "Tag $TAG publishes version $version"
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Checkout code
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: refs/tags/${{ github.event.release.tag_name }}
+          fetch-depth: 0
+
+      - name: Check the tagged commit is on main
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The tagged commit $(git rev-parse HEAD) is not on main."
+            exit 1
+          fi
 
       # The self-hosted runner persists between jobs: the .NET SDK goes in the
       # job's own temp directory.
@@ -59,7 +76,7 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Build
         run: dotnet build Trackberry.sln -c Release --nologo -p:Version="$VERSION"
@@ -68,7 +85,13 @@ jobs:
         run: dotnet test Trackberry.sln -c Release --no-build --nologo --filter 'Category!=Smoke&Category!=Sandbox'
 
       - name: Pack
-        run: dotnet pack src/Trackberry/Trackberry.csproj -c Release --no-build --nologo -p:Version="$VERSION" -o "$RUNNER_TEMP/packages"
+        run: |
+          dotnet pack src/Trackberry/Trackberry.csproj -c Release --no-build --nologo -p:Version="$VERSION" -o "$RUNNER_TEMP/packages"
+          if [[ ! -f "$RUNNER_TEMP/packages/Trackberry.$VERSION.nupkg" ]]; then
+            echo "::error::Pack did not produce Trackberry.$VERSION.nupkg:"
+            ls "$RUNNER_TEMP/packages"
+            exit 1
+          fi
 
       - name: NuGet login (trusted publishing)
         id: nuget

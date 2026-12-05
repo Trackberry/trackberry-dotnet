@@ -22,14 +22,11 @@ updates:
   groups:
     test:
       patterns: ["Microsoft.NET.Test.Sdk", "xunit*"]
-  # The package targets net8.0, so its dependencies must too. Microsoft.Extensions.*
-  # 11 no longer ships a net8.0 build, and Microsoft.Net.Http.Headers 9 and later
-  # target only their own .NET version. Lift these when net8.0 is dropped.
+  # The package targets net10.0. Microsoft.Net.Http.Headers ships one build per
+  # .NET version (11.x targets only net11.0): move it with the target framework.
   ignore:
-    - dependency-name: "Microsoft.Extensions.*"
-      versions: [">= 11"]
     - dependency-name: "Microsoft.Net.Http.Headers"
-      versions: [">= 9"]
+      versions: [">= 11"]
 # The Prism mock server of the smoke tests.
 - package-ecosystem: npm
   directory: "/prism"
