@@ -12,11 +12,11 @@ Console.WriteLine(await trackberry.IsSandboxAsync() ? "Sandbox organization" : "
 
 var lastPoll = DateTimeOffset.UtcNow.AddDays(-7).ToString("yyyy-MM-ddTHH:mm:ssZ");
 
-await foreach (var shipment in trackberry.ListAllAsync(after => trackberry.Shipments.ListShipmentsAsync(
+await foreach (var shipment in trackberry.ListAllAsync((after, ct) => trackberry.Shipments.ListShipmentsAsync(
     erpStatus: new List<string> { "ready", "changed_since_export" },
     updatedAfter: lastPoll,
     limit: 100,
-    startingAfter: after)))
+    startingAfter: after, cancellationToken: ct)))
 {
     var consignment = (await trackberry.Shipments.GetErpConsignmentAsync(shipment.Id)).Ok()!;
     Console.WriteLine($"{shipment.Id} {shipment.Reference}: {consignment.Lines.Count} row(s), figures {consignment.FiguresVersion}");

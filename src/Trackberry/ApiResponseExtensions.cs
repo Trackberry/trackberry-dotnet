@@ -10,8 +10,9 @@ namespace Trackberry
         /// <summary>
         /// True when this answer is the stored first answer to an earlier request with the same
         /// <c>Idempotency-Key</c> (<c>Idempotent-Replayed: true</c>): nothing was done again.
-        /// <c>track_shipment</c>, <c>upload_document</c> and <c>simulate_shipment_event</c> never
-        /// send it; they say so in their own way (see their descriptions).
+        /// <c>track_shipment</c>, <c>upload_document</c>, <c>simulate_shipment_event</c>,
+        /// <c>send_webhook_test_event</c> and <c>redeliver_webhook_delivery</c> never send it; they
+        /// handle the key their own way (see their descriptions).
         /// </summary>
         public static bool IsIdempotentReplay(this IApiResponse response) =>
             string.Equals(Header(response, "Idempotent-Replayed"), "true", StringComparison.OrdinalIgnoreCase);

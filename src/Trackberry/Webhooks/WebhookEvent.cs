@@ -27,9 +27,8 @@ namespace Trackberry.Webhooks
             Id = Text(json, "id");
             Type = Text(json, "type");
             ApiVersion = Text(json, "api_version");
-            if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty("livemode", out var livemode)
-                && (livemode.ValueKind == JsonValueKind.True || livemode.ValueKind == JsonValueKind.False))
-                Livemode = livemode.GetBoolean();
+            Livemode = Flag(json, "livemode");
+            Test = Flag(json, "test");
             if (DateTimeOffset.TryParse(Text(json, "created_at"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var createdAt))
                 CreatedAt = createdAt;
         }
@@ -48,6 +47,12 @@ namespace Trackberry.Webhooks
 
         /// <summary>False for events from a sandbox organization (also marked by the <c>Trackberry-Sandbox: true</c> header).</summary>
         public bool? Livemode { get; }
+
+        /// <summary>
+        /// True for a test delivery sent from settings (also marked by the
+        /// <c>Trackberry-Test-Event: true</c> header): its data is made up, so acknowledge it and do not act on it.
+        /// </summary>
+        public bool? Test { get; }
 
         /// <summary>The whole event as JSON.</summary>
         public JsonElement Json { get; }
@@ -98,6 +103,12 @@ namespace Trackberry.Webhooks
                 return null;
             }
         }
+
+        private static bool? Flag(JsonElement json, string name) =>
+            json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out var value)
+                && (value.ValueKind == JsonValueKind.True || value.ValueKind == JsonValueKind.False)
+                ? value.GetBoolean()
+                : null;
 
         private static string? Text(JsonElement json, string name) =>
             json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String

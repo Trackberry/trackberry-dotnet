@@ -64,7 +64,7 @@ jobs:
           nohup prism/node_modules/.bin/prism mock --host 127.0.0.1 --port "$port" openapi/openapi.json > "$RUNNER_TEMP/prism.log" 2>&1 &
           echo "PRISM_PID=$!" >> "$GITHUB_ENV"
           echo "TRACKBERRY_BASE_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
-          for i in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$port/" && exit 0; sleep 1; done
+          for _ in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$port/" && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/prism.log"; exit 1
 
       - name: Smoke tests (Prism)
@@ -115,7 +115,7 @@ jobs:
     steps:
       - name: Skip without a sandbox token
         if: env.TRACKBERRY_SANDBOX_TOKEN == ''
-        run: echo "::notice::TRACKBERRY_SANDBOX_TOKEN is not set: no sandbox smoke tests."
+        run: "echo '::notice::TRACKBERRY_SANDBOX_TOKEN is not set, so no sandbox smoke tests.'"
 
       - name: Checkout code
         if: env.TRACKBERRY_SANDBOX_TOKEN != ''

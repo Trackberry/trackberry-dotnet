@@ -35,8 +35,8 @@ public class SmokeTests : IDisposable
     public async Task Lists_shipments_by_erp_status_and_updated_after()
     {
         var shipments = new List<Shipment>();
-        await foreach (var shipment in _client.ListAllAsync(after => _client.Shipments.ListShipmentsAsync(
-            erpStatus: new List<string> { "ready", "changed_since_export" }, updatedAfter: "2026-12-01T00:00:00Z", limit: 50, startingAfter: after)))
+        await foreach (var shipment in _client.ListAllAsync((after, ct) => _client.Shipments.ListShipmentsAsync(
+            erpStatus: new List<string> { "ready", "changed_since_export" }, updatedAfter: "2026-12-01T00:00:00Z", limit: 50, startingAfter: after, cancellationToken: ct)))
         {
             shipments.Add(shipment);
             break;  // The mock answers the same example page, with has_more, forever.
@@ -83,7 +83,10 @@ public class SmokeTests : IDisposable
     [PrismFact]
     public async Task Reads_the_organization()
     {
-        await _client.IsSandboxAsync();
+        var organization = (await _client.Organization.GetOrganizationAsync()).Ok();
+
+        Assert.StartsWith("org_", organization!.Id);
+        Assert.Equal(organization.Sandbox, await _client.IsSandboxAsync());
     }
 
     [PrismFact]
@@ -97,7 +100,8 @@ public class SmokeTests : IDisposable
     }
 
     // Not checked here: upload_document. Prism 5 throws while parsing the multipart body
-    // .NET writes (see docs/sdk.md in the Trackberry repository); the sandbox covers it.
+    // .NET writes (see docs/sdk.md in the Trackberry repository). The unit tests check the
+    // body is sent (and sent again on a retry); no test checks it against the real API yet.
 
     /// <summary>Asks Prism for the documented 404 on <c>shp_404</c>.</summary>
     private sealed class PreferHandler : DelegatingHandler

@@ -16,11 +16,17 @@ public sealed record SeenRequest(HttpMethod Method, Uri Uri, Dictionary<string, 
 /// </summary>
 public sealed class FakeHandler : HttpMessageHandler
 {
-    private readonly Queue<Func<HttpRequestMessage, HttpResponseMessage>> _answers = new();
+    private readonly Queue<Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>> _answers = new();
 
     public List<SeenRequest> Requests { get; } = new();
 
     public FakeHandler Answer(Func<HttpRequestMessage, HttpResponseMessage> answer)
+    {
+        _answers.Enqueue((request, _) => Task.FromResult(answer(request)));
+        return this;
+    }
+
+    public FakeHandler AnswerAsync(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> answer)
     {
         _answers.Enqueue(answer);
         return this;
@@ -56,7 +62,7 @@ public sealed class FakeHandler : HttpMessageHandler
 
         if (_answers.Count == 0)
             throw new InvalidOperationException($"No answer scripted for request #{Requests.Count}: {request.Method} {request.RequestUri}");
-        var response = _answers.Dequeue()(request);
+        var response = await _answers.Dequeue()(request, cancellationToken);
         response.RequestMessage = request;
         return response;
     }

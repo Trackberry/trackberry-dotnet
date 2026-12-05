@@ -53,9 +53,23 @@ namespace Trackberry
                 throw new ArgumentNullException(nameof(options));
             Options = options.Clone();
 
-            var token = Options.ApiToken ?? Environment.GetEnvironmentVariable(TrackberryOptions.TokenEnvironmentVariable);
-            if (string.IsNullOrWhiteSpace(token))
+            // Trimmed: a token read from a file or a secrets store often ends in a newline.
+            var token = (Options.ApiToken ?? Environment.GetEnvironmentVariable(TrackberryOptions.TokenEnvironmentVariable))?.Trim();
+            if (string.IsNullOrEmpty(token))
                 throw new ArgumentException($"No API token: pass one, or set {TrackberryOptions.TokenEnvironmentVariable}.", nameof(options));
+            if (token.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
+                throw new ArgumentException("The API token contains spaces or control characters.", nameof(options));
+            if (Options.BaseUrl == null || !Options.BaseUrl.IsAbsoluteUri)
+                throw new ArgumentException("BaseUrl must be an absolute URL.", nameof(options));
+            if (Options.MaxRetries < 0)
+                throw new ArgumentException("MaxRetries cannot be negative.", nameof(options));
+            if (Options.MaxRetryDelay < TimeSpan.Zero)
+                throw new ArgumentException("MaxRetryDelay cannot be negative.", nameof(options));
+            if (Options.Timeout <= TimeSpan.Zero && Options.Timeout != System.Threading.Timeout.InfiniteTimeSpan)
+                throw new ArgumentException("Timeout must be positive (or Timeout.InfiniteTimeSpan).", nameof(options));
+
+            // Not kept on the public copy: a logged or serialized Options would show it.
+            Options.ApiToken = null;
 
             var operations = new Operations(Options.BaseUrl);
             var ownsHandler = Options.HttpMessageHandler == null;
@@ -103,7 +117,7 @@ namespace Trackberry
             Webhooks = new WebhooksApi(NullLogger<WebhooksApi>.Instance, _httpClient, json, new WebhooksApiEvents(), tokens);
         }
 
-        /// <summary>The options this client was made with (a copy: changing it changes nothing).</summary>
+        /// <summary>The options this client was made with (a copy: changing it changes nothing; the token is left out).</summary>
         public TrackberryOptions Options { get; }
 
         /// <summary>Monitoring alerts and document checks.</summary>

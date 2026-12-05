@@ -35,7 +35,7 @@ public class SandboxTests : IDisposable
         Assert.True(await _client.IsSandboxAsync(), "TRACKBERRY_SANDBOX_TOKEN must belong to a sandbox organization.");
 
         var shipments = new List<Shipment>();
-        await foreach (var shipment in _client.ListAllAsync(after => _client.Shipments.ListShipmentsAsync(limit: 10, startingAfter: after)))
+        await foreach (var shipment in _client.ListAllAsync((after, ct) => _client.Shipments.ListShipmentsAsync(limit: 10, startingAfter: after, cancellationToken: ct)))
         {
             shipments.Add(shipment);
             if (shipments.Count == 25) break;

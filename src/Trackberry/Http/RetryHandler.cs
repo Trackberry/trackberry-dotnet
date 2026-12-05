@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -46,7 +47,7 @@ namespace Trackberry.Http
 
             for (var attempt = 0; ; attempt++)
             {
-                HttpResponseMessage response;
+                HttpResponseMessage? response = null;
                 using (var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
                 {
                     if (_timeout != Timeout.InfiniteTimeSpan)
@@ -54,21 +55,34 @@ namespace Trackberry.Http
                     try
                     {
                         response = await base.SendAsync(request, attemptCts.Token).ConfigureAwait(false);
+                        // Read the body within the try, so the timeout covers it and a connection
+                        // dropped mid-body is retried like any other connection failure. (The
+                        // generated methods buffer the whole body anyway.)
+                        await BufferAsync(response, attemptCts.Token).ConfigureAwait(false);
                     }
-                    catch (HttpRequestException) when (attempt < maxRetries)
+                    catch (Exception e) when (e is HttpRequestException || e is IOException)
                     {
+                        response?.Dispose();
+                        if (attempt >= maxRetries)
+                            throw;
                         await Delay(Backoff(attempt), cancellationToken).ConfigureAwait(false);
                         continue;
                     }
                     catch (OperationCanceledException e) when (!cancellationToken.IsCancellationRequested)
                     {
                         // The try timed out, not the caller.
+                        response?.Dispose();
                         if (attempt < maxRetries)
                         {
                             await Delay(Backoff(attempt), cancellationToken).ConfigureAwait(false);
                             continue;
                         }
                         throw new TimeoutException($"The request to {request.RequestUri} took longer than {_timeout.TotalSeconds:0.#} s.", e);
+                    }
+                    catch
+                    {
+                        response?.Dispose();
+                        throw;
                     }
                 }
 
@@ -110,9 +124,22 @@ namespace Trackberry.Http
 
         private static async Task<string?> ErrorCodeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
         {
-            await response.Content.LoadIntoBufferAsync().ConfigureAwait(false);
-            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);  // Already buffered.
             return ErrorBody.Parse(body).Code;
+        }
+
+        /// <summary>Replaces the response's content with its bytes, read under the try's token.</summary>
+        private static async Task BufferAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+        {
+            var original = response.Content;
+            if (original == null)
+                return;
+            var bytes = await original.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            var buffered = new ByteArrayContent(bytes);
+            foreach (var header in original.Headers)
+                buffered.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            response.Content = buffered;
+            original.Dispose();
         }
 
         internal static TimeSpan? RetryAfter(HttpResponseMessage response)
