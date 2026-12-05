@@ -213,7 +213,7 @@ gh release create v0.1.0 --repo Trackberry/trackberry-dotnet --target main --tit
 The workflow uses [NuGet trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing): no API key is stored, the workflow exchanges its GitHub OIDC token for a short-lived key with the `NuGet/login` action. Before the first release, the owner sets up:
 
 1. **On nuget.org**, signed in as the `trackberry` account: a trusted publishing policy for repository owner `Trackberry`, repository `trackberry-dotnet`, workflow file `release.yml`, environment `nuget`.
-2. **On GitHub**, in this repository's settings: an environment named `nuget` whose deployment branches and tags are "Selected", with a tag rule `v*` (the release job runs on the tag's ref, so `main` alone would block it), and required reviewers if wanted. It holds no secret.
+2. **On GitHub**, in this repository's settings: an environment named `nuget` whose deployment branches and tags are "Selected", with a tag rule `v*` (the release job runs on the tag's ref, so `main` alone would block it), and required reviewers if wanted. It holds no secret. The workflow file that runs is the one in the tagged commit, so the main check guards against mistakes, not against someone with push access: restrict who can create `v*` tags with a tag ruleset (admins only) and/or require reviewers on the environment.
 3. **Optional:** ask nuget.org support to reserve the `Trackberry.` prefix so the package shows as verified.
 
 Until the policy exists, the release workflow fails at the NuGet login step.
