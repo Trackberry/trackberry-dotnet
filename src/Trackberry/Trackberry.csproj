@@ -23,7 +23,7 @@
     <Copyright>Copyright (c) Trackberry</Copyright>
     <PackageTags>trackberry;shipping;logistics;tracking;api;sdk</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://trackberry.com/learn/docs</PackageProjectUrl>
+    <PackageProjectUrl>https://trackberry.com/learn/docs/guides/sdks</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/Trackberry/trackberry-dotnet</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
