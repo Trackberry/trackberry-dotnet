@@ -4,8 +4,8 @@ name: CI
 # (deterministic, no secrets) on every PR and on main; a check that
 # src/Trackberry/Generated is exactly what bin/regenerate writes; and, on main
 # when TRACKBERRY_SANDBOX_TOKEN is set, read-only checks against a real sandbox
-# organization. Self-hosted internal-runner like the Trackberry repository's
-# SDK check: no Docker there, so the generator runs on Java.
+# organization. GitHub-hosted runners: the repository is public, so pull
+# requests from forks never reach a machine of ours.
 on:
   pull_request:
   push:
@@ -26,16 +26,11 @@ env:
 jobs:
   test:
     name: Build and test
-    runs-on: [self-hosted, internal-runner]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-
-      # The self-hosted runner persists between jobs: the .NET SDK goes in the
-      # job's own temp directory (package caches stay on the runner).
-      - name: Use a temporary .NET directory
-        run: echo "DOTNET_INSTALL_DIR=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
@@ -79,7 +74,7 @@ jobs:
 
   generated:
     name: Generated code
-    runs-on: [self-hosted, internal-runner]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout code
@@ -108,7 +103,7 @@ jobs:
   sandbox:
     name: Sandbox smoke tests
     if: github.event_name != 'pull_request'
-    runs-on: [self-hosted, internal-runner]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       TRACKBERRY_SANDBOX_TOKEN: ${{ secrets.TRACKBERRY_SANDBOX_TOKEN }}
@@ -120,10 +115,6 @@ jobs:
       - name: Checkout code
         if: env.TRACKBERRY_SANDBOX_TOKEN != ''
         uses: actions/checkout@v7
-
-      - name: Use a temporary .NET directory
-        if: env.TRACKBERRY_SANDBOX_TOKEN != ''
-        run: echo "DOTNET_INSTALL_DIR=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
 
       - name: Set up .NET
         if: env.TRACKBERRY_SANDBOX_TOKEN != ''

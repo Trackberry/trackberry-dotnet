@@ -29,7 +29,7 @@ env:
 jobs:
   publish:
     name: Publish to NuGet
-    runs-on: [self-hosted, internal-runner]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: nuget
     permissions:
@@ -67,11 +67,6 @@ jobs:
             echo "::error::The tagged commit $(git rev-parse HEAD) is not on main."
             exit 1
           fi
-
-      # The self-hosted runner persists between jobs: the .NET SDK goes in the
-      # job's own temp directory.
-      - name: Use a temporary .NET directory
-        run: echo "DOTNET_INSTALL_DIR=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
