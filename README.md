@@ -10,7 +10,7 @@ The client is generated from the API's OpenAPI document (`openapi/openapi.json`)
 dotnet add package Trackberry
 ```
 
-Targets .NET 8 and later.
+Requires .NET 10 or later.
 
 ## Quick start
 

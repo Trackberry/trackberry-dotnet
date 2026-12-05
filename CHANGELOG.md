@@ -4,6 +4,6 @@ Versions follow [semantic versioning](https://semver.org): tag `v0.1.0` publishe
 
 ## 0.1.0 (unreleased)
 
-API version `2026-10-01`.
+API version `2026-10-01`. Targets .NET 10 (`net10.0`).
 
 - First version: the client generated from the API's OpenAPI document (openapi-generator 7.28.0, `generichost`), and `TrackberryClient` on top with the token, the pinned `Trackberry-Version`, retries, automatic idempotency keys, `TrackberryException` and its subclasses, `ListAllAsync` pagination, `Webhook.Verify` and `IsSandboxAsync`.
