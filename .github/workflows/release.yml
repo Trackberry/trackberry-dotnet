@@ -55,21 +55,23 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: refs/tags/${{ github.event.release.tag_name }}
           fetch-depth: 0
+          persist-credentials: false
 
+      # fetch-depth: 0 already fetched every branch, so origin/main is this job's
+      # own fresh copy; no second fetch, as the checkout keeps no credentials.
       - name: Check the tagged commit is on main
         run: |
-          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           if ! git merge-base --is-ancestor HEAD origin/main; then
             echo "::error::The tagged commit $(git rev-parse HEAD) is not on main."
             exit 1
           fi
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
 
@@ -90,7 +92,7 @@ jobs:
 
       - name: NuGet login (trusted publishing)
         id: nuget
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
         with:
           user: trackberry
 
