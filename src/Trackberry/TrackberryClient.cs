@@ -211,7 +211,13 @@ namespace Trackberry
         private static readonly Lazy<JsonSerializerOptionsProvider> Instance = new Lazy<JsonSerializerOptionsProvider>(() =>
         {
             var services = new ServiceCollection();
-            _ = new HostConfiguration(services);  // Registers the provider with every model's converter.
+            // Registers the provider with every model's converter. The generated converters write a single enum
+            // through its ToJsonValue method, but a list of enums (a company's roles, a product's
+            // wildcard_attributes, a warehouse's open days) through JsonSerializer, where the generated
+            // JsonStringEnumConverter writes "Customer" and cannot read "pack_format". Every such wire value is
+            // the member name in snake_case, so a snake_case converter ahead of it fixes both directions.
+            new HostConfiguration(services).ConfigureJsonOptions(options =>
+                options.Converters.Insert(0, new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.SnakeCaseLower)));
             return (JsonSerializerOptionsProvider)services
                 .First(service => service.ServiceType == typeof(JsonSerializerOptionsProvider))
                 .ImplementationInstance!;

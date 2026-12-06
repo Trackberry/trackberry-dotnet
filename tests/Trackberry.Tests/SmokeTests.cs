@@ -99,6 +99,45 @@ public class SmokeTests : IDisposable
         Assert.False(string.IsNullOrEmpty(error.RequestId));
     }
 
+    // The sync helpers: the mock answers every product lookup with its one example product and every
+    // company lookup with its one example company, whatever the filter. That is enough to check that the
+    // lookup parameters and the PATCH and alias bodies the helpers build pass the spec's validation.
+    // Creating cannot be exercised (the mock never answers an empty lookup), so the unit tests cover it.
+    [PrismFact]
+    public async Task Syncs_an_article_that_differs_with_a_body_the_spec_accepts()
+    {
+        var result = await _client.SyncProductAsync(new ErpProduct
+        {
+            Sku = "AVO-HASS-4KG",
+            Description = "Hass avocado, 4 kg box (renamed)",
+            ErpArticleNumber = "11049",
+            ErpSubArticleNumber = "21",
+            Produce = "avocado",
+            OriginCountry = "PE",
+        });
+
+        Assert.Equal(ErpSyncOutcome.Updated, result.Outcome);
+        Assert.Null(result.Error);
+        Assert.StartsWith("prd_", result.Product!.Id);
+    }
+
+    [PrismFact]
+    public async Task Syncs_a_company_alias_with_a_body_the_spec_accepts()
+    {
+        var result = await _client.SyncCompanyAsync(new ErpCompany
+        {
+            ErpCode = "S-1042",
+            Role = ErpCompanyRole.Supplier,
+            Aliases = new[] { "Example Fruit" },
+        });
+
+        // The mock answers the alias POST with the example company, whose aliases did not grow: Unchanged. A body
+        // the spec refused would be a 422 and a Failed result.
+        Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
+        Assert.Null(result.Error);
+        Assert.StartsWith("cmp_", result.Company!.Id);
+    }
+
     // Not checked here: upload_document. Prism 5 throws while parsing the multipart body
     // .NET writes (see docs/sdk.md in the Trackberry repository). The unit tests check the
     // body is sent (and sent again on a retry); no test checks it against the real API yet.
