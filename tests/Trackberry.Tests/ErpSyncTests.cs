@@ -529,6 +529,7 @@ public class ErpSyncTests
         var withBoth = StoredCompany(edit: c => c["aliases"] = new JsonArray("Acme Produce S.L.", "Acme Fruit"));
         var fake = new FakeHandler()
             .Json(HttpStatusCode.OK, CompanyPage())
+            .Json(HttpStatusCode.OK, CompanyPage())
             .Json(HttpStatusCode.Created, created.ToJsonString())
             .Json(HttpStatusCode.OK, withFirstAlias.ToJsonString())
             .Json(HttpStatusCode.OK, withBoth.ToJsonString());
@@ -553,18 +554,22 @@ public class ErpSyncTests
         Assert.Equal("5", lookup["limit"]);
         Assert.EndsWith("/companies", fake.Requests[0].Uri.AbsolutePath);
 
-        Assert.Equal(HttpMethod.Post, fake.Requests[1].Method);
-        var body = Body(fake, 1);
+        var codeOnly = Query(fake, 1);  // Nothing with the role: is the code held by a company without it?
+        Assert.Null(codeOnly["role"]);
+        Assert.Equal("C-1001", codeOnly["erp_code"]);
+
+        Assert.Equal(HttpMethod.Post, fake.Requests[2].Method);
+        var body = Body(fake, 2);
         Assert.Equal(new[] { "country", "erp_code", "name", "roles" }, Keys(body));
         Assert.Equal("Acme Produce", (string?)body["name"]);
         Assert.Equal("C-1001", (string?)body["erp_code"]);
         Assert.Equal("ES", (string?)body["country"]);
         Assert.Equal(new[] { "customer" }, body["roles"]!.AsArray().Select(role => (string?)role).ToArray());
 
-        Assert.Equal(4, fake.Requests.Count);
-        Assert.EndsWith("/companies/cmp_77/aliases", fake.Requests[2].Uri.AbsolutePath);
-        Assert.Equal("Acme Produce S.L.", (string?)Body(fake, 2)["name"]);
-        Assert.Equal("Acme Fruit", (string?)Body(fake, 3)["name"]);
+        Assert.Equal(5, fake.Requests.Count);
+        Assert.EndsWith("/companies/cmp_77/aliases", fake.Requests[3].Uri.AbsolutePath);
+        Assert.Equal("Acme Produce S.L.", (string?)Body(fake, 3)["name"]);
+        Assert.Equal("Acme Fruit", (string?)Body(fake, 4)["name"]);
     }
 
     [Fact]
@@ -585,15 +590,16 @@ public class ErpSyncTests
     {
         var fake = new FakeHandler()
             .Json(HttpStatusCode.OK, CompanyPage())
+            .Json(HttpStatusCode.OK, CompanyPage())
             .Json(HttpStatusCode.Created, StoredCompany(edit: c => c["roles"] = new JsonArray("supplier")).ToJsonString());
         using var client = Clients.Make(fake);
 
-        var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "S-2002", Name = "Andes Growers", Role = ErpCompanyRole.Supplier });
+        var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "S-2002", Name = "Sample Growers", Role = ErpCompanyRole.Supplier });
 
         Assert.Equal(ErpSyncOutcome.Created, result.Outcome);
         Assert.Equal("supplier", Query(fake, 0)["role"]);
-        Assert.Equal(new[] { "erp_code", "name", "roles" }, Keys(Body(fake, 1)));  // No country: none was given.
-        Assert.Equal("supplier", (string?)Body(fake, 1)["roles"]![0]);
+        Assert.Equal(new[] { "erp_code", "name", "roles" }, Keys(Body(fake, 2)));  // No country: none was given.
+        Assert.Equal("supplier", (string?)Body(fake, 2)["roles"]![0]);
     }
 
     [Fact]
@@ -653,17 +659,131 @@ public class ErpSyncTests
     }
 
     [Fact]
-    public async Task An_erp_code_that_differs_in_case_is_corrected()
+    public async Task An_erp_code_that_differs_in_case_only_is_no_difference_and_sends_no_patch()
     {
-        var fake = new FakeHandler()
-            .Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany(edit: c => c["erp_code"] = "c-1001")))
-            .Json(HttpStatusCode.OK, StoredCompany().ToJsonString());
+        var fake = new FakeHandler().Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany(edit: c => c["erp_code"] = "c-1001")));
         using var client = Clients.Make(fake);
 
         var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "C-1001" });
 
-        Assert.Equal(ErpSyncOutcome.Updated, result.Outcome);
-        Assert.Equal(new[] { "erp_code" }, Keys(Body(fake, 1)));
+        Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
+        Assert.Single(fake.Requests);
+    }
+
+    [Fact]
+    public async Task A_company_matched_by_one_of_its_other_erp_codes_is_the_company()
+    {
+        // The spec's example company holds S-1042 (default) and S-1043: the lookup matches any of them.
+        var fake = new FakeHandler().Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany()));
+        using var client = Clients.Make(fake);
+
+        var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "S-1043", Name = "Acme Produce" });
+
+        Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
+        Assert.Equal("S-1043", Query(fake, 0)["erp_code"]);
+        Assert.Single(fake.Requests);
+    }
+
+    [Fact]
+    public async Task A_code_held_by_a_company_without_the_role_fails_the_item_and_writes_nothing()
+    {
+        var fake = new FakeHandler()
+            .Json(HttpStatusCode.OK, CompanyPage())
+            .Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany("cmp_41", c => c["roles"] = new JsonArray("supplier"))));
+        using var client = Clients.Make(fake);
+
+        var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "C-1001", Name = "Acme Produce", Aliases = new[] { "Acme Fruit" } });
+
+        Assert.Equal(ErpSyncOutcome.Failed, result.Outcome);
+        var error = Assert.IsType<ErpSyncConflictException>(result.Error);
+        Assert.Equal("cmp_41", error.CompanyId);
+        Assert.Contains("cmp_41", error.Message);
+        Assert.Equal(2, fake.Requests.Count);
+        Assert.Equal("customer", Query(fake, 0)["role"]);
+        Assert.Null(Query(fake, 1)["role"]);
+        Assert.All(fake.Requests, request => Assert.Equal(HttpMethod.Get, request.Method));
+    }
+
+    [Fact]
+    public async Task An_alias_differing_in_case_or_accents_only_is_not_added()
+    {
+        var fake = new FakeHandler().Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany(edit: c => c["aliases"] = new JsonArray("Peña Hermanos"))));
+        using var client = Clients.Make(fake);
+
+        // Upper case, and the ñ written as n plus a combining tilde.
+        var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "C-1001", Aliases = new[] { "PEN\u0303A HERMANOS", "peña hermanos" } });
+
+        Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
+        Assert.Single(fake.Requests);
+    }
+
+    [Fact]
+    public async Task An_alias_the_server_answers_without_adding_is_no_change()
+    {
+        var fake = new FakeHandler()
+            .Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany()))
+            .Json(HttpStatusCode.OK, StoredCompany().ToJsonString());  // "Acme Produce Sociedad Limitada" folds into the name: aliases are still empty.
+        using var client = Clients.Make(fake);
+
+        var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "C-1001", Aliases = new[] { "Acme Produce Sociedad Limitada" } });
+
+        Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
+        Assert.Equal(2, fake.Requests.Count);
+        Assert.Equal(HttpMethod.Post, fake.Requests[1].Method);
+    }
+
+    [Fact]
+    public async Task A_failed_patch_leaves_the_result_carrying_the_company_found()
+    {
+        var fake = new FakeHandler()
+            .Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany(edit: c => c["name"] = "Old Name")))
+            .Error(HttpStatusCode.Conflict, "invalid_request_error", "company_exists", "That name is company cmp_9.");
+        using var client = Clients.Make(fake);
+
+        var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "C-1001", Name = "Acme Produce" });
+
+        Assert.Equal(ErpSyncOutcome.Failed, result.Outcome);
+        Assert.Equal("cmp_77", result.Company!.Id);
+        Assert.IsType<InvalidRequestException>(result.Error);
+    }
+
+    [Fact]
+    public async Task A_failed_product_patch_leaves_the_result_carrying_the_product_found()
+    {
+        var fake = new FakeHandler()
+            .Json(HttpStatusCode.OK, ProductPage(false, StoredProduct(edit: p => p["description"] = "Old")))
+            .Error(HttpStatusCode.BadRequest, "invalid_request_error", "duplicate_erp_number", "Another product has that pair.");
+        using var client = Clients.Make(fake);
+
+        var result = await client.SyncProductAsync(Avocado());
+
+        Assert.Equal(ErpSyncOutcome.Failed, result.Outcome);
+        Assert.Equal("prd_310", result.Product!.Id);
+        Assert.Equal("duplicate_erp_number", Assert.IsType<InvalidRequestException>(result.Error).Code);
+    }
+
+    [Fact]
+    public async Task A_batch_aborts_on_a_bad_token_and_returns_nothing()
+    {
+        var fake = new FakeHandler().Error(HttpStatusCode.Unauthorized, "authentication_error", "invalid_token");
+        using var client = Clients.Make(fake);
+
+        await Assert.ThrowsAsync<AuthenticationException>(() => client.SyncProductsAsync(new[] { Avocado(), Avocado() }));
+        Assert.Single(fake.Requests);  // The second item was never tried.
+    }
+
+    [Fact]
+    public async Task A_batch_aborts_on_a_missing_scope_and_on_a_server_failure()
+    {
+        var forbidden = new FakeHandler().Error(HttpStatusCode.Forbidden, "permission_error", "insufficient_scope");
+        using (var client = Clients.Make(forbidden))
+            await Assert.ThrowsAsync<PermissionException>(() => client.SyncCompaniesAsync(new[] { new ErpCompany { ErpCode = "C-1001", Name = "Acme Produce" }, new ErpCompany { ErpCode = "C-1002", Name = "Acme Fruit" } }));
+        Assert.Single(forbidden.Requests);
+
+        var broken = new FakeHandler().Error(HttpStatusCode.InternalServerError, "api_error", "internal_error");
+        using (var client = Clients.Make(broken))
+            await Assert.ThrowsAsync<TrackberryException>(() => client.SyncProductsAsync(new[] { Avocado(), Avocado() }));
+        Assert.Single(broken.Requests);
     }
 
     [Fact]
@@ -684,7 +804,7 @@ public class ErpSyncTests
     [Fact]
     public async Task A_company_that_cannot_be_synced_fails_before_or_after_the_lookup_without_a_write()
     {
-        var fake = new FakeHandler().Json(HttpStatusCode.OK, CompanyPage());
+        var fake = new FakeHandler().Json(HttpStatusCode.OK, CompanyPage()).Json(HttpStatusCode.OK, CompanyPage());
         using var client = Clients.Make(fake);
 
         var blankCode = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "  ", Name = "Acme Produce" });
@@ -692,13 +812,14 @@ public class ErpSyncTests
 
         Assert.IsType<ErpSyncValidationException>(blankCode.Error);
         Assert.IsType<ErpSyncValidationException>(noName.Error);
-        Assert.Single(fake.Requests);  // Only the second one got as far as a lookup.
+        Assert.Equal(2, fake.Requests.Count);  // Only the second one got as far as the lookups (by role, then by code).
     }
 
     [Fact]
     public async Task A_create_that_says_company_exists_looks_again_and_carries_on_with_the_company_found()
     {
         var fake = new FakeHandler()
+            .Json(HttpStatusCode.OK, CompanyPage())
             .Json(HttpStatusCode.OK, CompanyPage())
             .Error(HttpStatusCode.BadRequest, "invalid_request_error", "company_exists", "That name is company cmp_77.")
             .Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany()));
@@ -708,13 +829,15 @@ public class ErpSyncTests
 
         Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
         Assert.Equal("cmp_77", result.Company!.Id);
-        Assert.Equal(3, fake.Requests.Count);
+        Assert.Equal(4, fake.Requests.Count);
+        Assert.Equal("customer", Query(fake, 3)["role"]);
     }
 
     [Fact]
     public async Task An_alias_that_cannot_be_added_fails_the_item_but_the_result_still_carries_the_company()
     {
         var fake = new FakeHandler()
+            .Json(HttpStatusCode.OK, CompanyPage())
             .Json(HttpStatusCode.OK, CompanyPage())
             .Json(HttpStatusCode.Created, StoredCompany().ToJsonString())
             .Error(HttpStatusCode.BadRequest, "invalid_request_error", "alias_taken", "That spelling belongs to cmp_9.", "name");
@@ -732,7 +855,8 @@ public class ErpSyncTests
     public async Task A_company_batch_carries_on_past_a_failed_item()
     {
         var fake = new FakeHandler()
-            .Json(HttpStatusCode.OK, CompanyPage())                                                              // item 1: absent
+            .Json(HttpStatusCode.OK, CompanyPage())                                                              // item 1: none with the role
+            .Json(HttpStatusCode.OK, CompanyPage())                                                              // item 1: none with the code at all
             .Error(HttpStatusCode.BadRequest, "invalid_request_error", "invalid_parameter", "Bad country.", "country")  // item 1: refused
             .Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany("cmp_78")));                               // item 2: matches
         using var client = Clients.Make(fake);

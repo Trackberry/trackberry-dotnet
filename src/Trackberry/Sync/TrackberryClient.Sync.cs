@@ -14,11 +14,15 @@ namespace Trackberry
     /// </code>
     /// A single call looks the record up, then creates it, changes only what differs, or sends nothing.
     /// It is safe to run again: a second run over the same data is all <see cref="ErpSyncOutcome.Unchanged"/>.
-    /// The API's own errors and the helpers' (<see cref="ErpSyncValidationException"/>,
+    /// The API's 4xx errors about one item (400, 404, 409, 422 and the like) and the helpers' own
+    /// (<see cref="ErpSyncValidationException"/>, <see cref="ErpSyncConflictException"/>,
     /// <see cref="AmbiguousLookupException"/>) come back as <see cref="ErpSyncOutcome.Failed"/> results with
     /// <c>Error</c> set, so a batch carries on past a bad row; call <c>ThrowIfFailed()</c> on a result to have
-    /// it thrown instead. Cancellation, network failures (after the retries) and bugs are never swallowed: they
-    /// abort a batch, and running it again is safe because the helpers only write what differs.
+    /// it thrown instead. Errors that would hit every item are never turned into results: a bad token
+    /// (<see cref="AuthenticationException"/>), a missing scope (<see cref="PermissionException"/>), the rate limit
+    /// once the retries are spent (<see cref="RateLimitException"/>), a 5xx, network failures and timeouts after
+    /// the retries, cancellation, a <c>JsonException</c> and bugs. They abort a batch, and running it again is
+    /// safe because the helpers only write what differs.
     /// </summary>
     public sealed partial class TrackberryClient
     {

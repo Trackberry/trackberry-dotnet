@@ -203,6 +203,24 @@ namespace Trackberry
     }
 
     /// <summary>
+    /// The ERP code the item carries already belongs to a company that is not a <see cref="ErpCompany.Role"/> of the
+    /// item's role: another role, no role yet, or the organization's own company. The helper creates and changes
+    /// nothing, because the code is unique in the organization and the record is not the item's to change.
+    /// </summary>
+    public sealed class ErpSyncConflictException : ErpSyncException
+    {
+        /// <summary>Creates the exception.</summary>
+        public ErpSyncConflictException(string message, string companyId)
+            : base(message)
+        {
+            CompanyId = companyId;
+        }
+
+        /// <summary>The id of the company that holds the code.</summary>
+        public string CompanyId { get; }
+    }
+
+    /// <summary>
     /// The lookup found more than one record, so the helper does not guess which to change and writes
     /// nothing. For products this happens when a discontinued and an active product share an ERP number
     /// pair. The API keeps a company's ERP code unique in the organization, so for companies it is a

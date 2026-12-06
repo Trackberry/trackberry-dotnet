@@ -58,21 +58,38 @@ namespace Trackberry
         {
             if (item == null)
                 throw new ArgumentNullException(nameof(item));
+            var known = new Known<Product>();
             try
             {
-                var result = await SyncProductCoreAsync(api, Clean(item), cancellationToken).ConfigureAwait(false);
+                var result = await SyncProductCoreAsync(api, Clean(item), known, cancellationToken).ConfigureAwait(false);
                 // The result carries the item as the caller gave it, not the trimmed copy.
                 return new ProductSyncResult(result.Outcome, item, result.Product, result.Error);
             }
-            catch (TrackberryException error)
+            catch (TrackberryException error) when (IsAboutTheItem(error))
             {
-                return new ProductSyncResult(ErpSyncOutcome.Failed, item, null, error);
+                return new ProductSyncResult(ErpSyncOutcome.Failed, item, known.Value, error);
             }
             catch (ErpSyncException error)
             {
-                return new ProductSyncResult(ErpSyncOutcome.Failed, item, null, error);
+                return new ProductSyncResult(ErpSyncOutcome.Failed, item, known.Value, error);
             }
         }
+
+        /// <summary>The record a failed item had reached before it failed, for the result to carry.</summary>
+        private sealed class Known<T>
+            where T : class
+        {
+            internal T? Value { get; set; }
+        }
+
+        /// <summary>
+        /// True for the API's errors about this one item (400, 404, 409, 422 and the like), which a batch records and
+        /// carries on past. Not for a bad token (401), a missing scope (403), the rate limit once the retries are spent
+        /// (429) or a server failure (5xx): those would fail every item, so they propagate and abort the batch.
+        /// </summary>
+        private static bool IsAboutTheItem(TrackberryException error) =>
+            !(error is AuthenticationException || error is PermissionException || error is RateLimitException)
+            && (int)error.StatusCode >= 400 && (int)error.StatusCode < 500;
 
         /// <summary>Trims every string and turns a whitespace-only one into null.</summary>
         private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value!.Trim();
@@ -102,7 +119,7 @@ namespace Trackberry
             Role = item.Role,
         };
 
-        private static async Task<ProductSyncResult> SyncProductCoreAsync(IProductsAndOrdersApi api, ErpProduct item, CancellationToken cancellationToken)
+        private static async Task<ProductSyncResult> SyncProductCoreAsync(IProductsAndOrdersApi api, ErpProduct item, Known<Product> known, CancellationToken cancellationToken)
         {
             // 1. Validate locally (the item is trimmed already: blank is null).
             var hasArticle = item.ErpArticleNumber != null;
@@ -120,6 +137,7 @@ namespace Trackberry
             var found = await FindOneProductAsync(api, item, hasPair, sku, cancellationToken).ConfigureAwait(false);
             if (found == null && hasPair && sku != null)
                 found = await FindOneProductAsync(api, item, false, sku, cancellationToken).ConfigureAwait(false);
+            known.Value = found;
 
             // 3. Absent.
             if (found == null)
@@ -138,11 +156,12 @@ namespace Trackberry
                 }
                 catch (InvalidRequestException exists) when (exists.Code == ProductExists)
                 {
-                    // A retried POST whose first attempt landed, or another run was first: look once more.
-                    // product_exists is about the SKU, so that is the key to look by.
+                    // The SKU is taken: another run, or a person, was first. Look once more, by SKU,
+                    // which is what product_exists is about.
                     var again = await FindProductsAsync(api, item, false, sku, cancellationToken).ConfigureAwait(false);
                     if (again.Data.Count != 1 || again.HasMore)
                         throw;
+                    known.Value = again.Data[0];
                     return await UpdateProductAsync(api, item, again.Data[0], hasPair, cancellationToken).ConfigureAwait(false);
                 }
             }
@@ -323,42 +342,52 @@ namespace Trackberry
 
         // ---------------------------------------------------------------- companies
 
-        /// <summary>Syncs one company. The API's own errors and the local ones become a Failed result; cancellation and everything else propagate.</summary>
+        /// <summary>Syncs one company. The API's errors about the item and the local ones become a Failed result; cancellation, a bad token, the rate limit, transport failures and everything else propagate.</summary>
         internal static async Task<CompanySyncResult> SyncCompanyAsync(ICompaniesApi api, ErpCompany item, CancellationToken cancellationToken)
         {
             if (item == null)
                 throw new ArgumentNullException(nameof(item));
+            var known = new Known<Company>();
             try
             {
-                var result = await SyncCompanyCoreAsync(api, Clean(item), cancellationToken).ConfigureAwait(false);
+                var result = await SyncCompanyCoreAsync(api, Clean(item), known, cancellationToken).ConfigureAwait(false);
                 // The result carries the item as the caller gave it, not the trimmed copy.
                 return new CompanySyncResult(result.Outcome, item, result.Company, result.Error);
             }
-            catch (TrackberryException error)
+            catch (TrackberryException error) when (IsAboutTheItem(error))
             {
-                return new CompanySyncResult(ErpSyncOutcome.Failed, item, null, error);
+                // The company, when the item got as far as finding, creating or changing it, rides along.
+                return new CompanySyncResult(ErpSyncOutcome.Failed, item, known.Value, error);
             }
             catch (ErpSyncException error)
             {
-                return new CompanySyncResult(ErpSyncOutcome.Failed, item, null, error);
+                return new CompanySyncResult(ErpSyncOutcome.Failed, item, known.Value, error);
             }
         }
 
-        private static async Task<CompanySyncResult> SyncCompanyCoreAsync(ICompaniesApi api, ErpCompany item, CancellationToken cancellationToken)
+        private static async Task<CompanySyncResult> SyncCompanyCoreAsync(ICompaniesApi api, ErpCompany item, Known<Company> known, CancellationToken cancellationToken)
         {
             // 1. Validate locally.
             if (string.IsNullOrWhiteSpace(item.ErpCode))
                 throw new ErpSyncValidationException("An ERP code is needed to find the company.");
 
-            // 2. Look it up. The API keeps an ERP code unique, so more than one match should not happen; if it
-            // does, it is an error and never a guess.
-            var found = await FindCompaniesAsync(api, item, cancellationToken).ConfigureAwait(false);
-            if (found.Data.Count > 1 || found.HasMore)
-                throw Ambiguous("companies", $"ERP code {item.ErpCode} as a {RoleName(item.Role)}", found.Data.Select(c => c.Id).ToList(), found.HasMore);
+            // 2. Look it up by role and ERP code. The API keeps an ERP code unique, so more than one match should
+            // not happen; if it does, it is an error and never a guess.
+            var found = await FindOneCompanyAsync(api, item, true, cancellationToken).ConfigureAwait(false);
+            if (found == null)
+            {
+                // The role lookup leaves out the organization's own companies and those with other roles, but the
+                // code is unique across all of them: a company that holds it is not ours to create or change.
+                var other = await FindOneCompanyAsync(api, item, false, cancellationToken).ConfigureAwait(false);
+                if (other != null)
+                    throw new ErpSyncConflictException(
+                        $"The ERP code {item.ErpCode} belongs to company {other.Id}, which is not a {RoleName(item.Role)} (or is the organization's own company). Nothing was changed.",
+                        other.Id);
+            }
 
             Company company;
             var outcome = ErpSyncOutcome.Unchanged;
-            if (found.Data.Count == 0)
+            if (found == null)
             {
                 // 3. Absent.
                 if (string.IsNullOrWhiteSpace(item.Name))
@@ -372,50 +401,60 @@ namespace Trackberry
                 }
                 catch (InvalidRequestException exists) when (exists.Code == CompanyExists)
                 {
-                    var again = await FindCompaniesAsync(api, item, cancellationToken).ConfigureAwait(false);
+                    // company_exists is about the name or an alias, not the code: a company Trackberry knows from
+                    // documents has no ERP code yet. Look once more by role and code; if that finds nothing, the
+                    // original error stands (its message names the company).
+                    var again = await FindCompaniesAsync(api, item, true, cancellationToken).ConfigureAwait(false);
                     if (again.Data.Count != 1 || again.HasMore)
                         throw;
+                    known.Value = again.Data[0];
                     (company, outcome) = await UpdateCompanyAsync(api, item, again.Data[0], cancellationToken).ConfigureAwait(false);
                 }
             }
             else
             {
                 // 4. Present.
-                (company, outcome) = await UpdateCompanyAsync(api, item, found.Data[0], cancellationToken).ConfigureAwait(false);
+                known.Value = found;
+                (company, outcome) = await UpdateCompanyAsync(api, item, found, cancellationToken).ConfigureAwait(false);
             }
+            known.Value = company;
 
-            // 5. Aliases: add only, never remove.
-            var known = new HashSet<string>(StringComparer.Ordinal) { NormalizeAlias(company.Name) };
+            // 5. Aliases: add only, never remove. An alias counts as a change only when the company comes back with
+            // more aliases: the server folds legal-form spellings and answers 200 with nothing added.
+            var seen = new HashSet<string>(StringComparer.Ordinal) { NormalizeAlias(company.Name) };
             foreach (var alias in company.Aliases ?? new List<string>())
-                known.Add(NormalizeAlias(alias));
+                seen.Add(NormalizeAlias(alias));
 
             foreach (var alias in item.Aliases ?? Array.Empty<string>())
             {
                 var key = alias == null ? string.Empty : NormalizeAlias(alias);
-                if (key.Length == 0 || !known.Add(key))
+                if (key.Length == 0 || !seen.Add(key))
                     continue;
-                try
-                {
-                    var response = await api.AddCompanyAliasAsync(company.Id, new AddCompanyAliasRequest(alias!), cancellationToken: cancellationToken).ConfigureAwait(false);
-                    company = response.Ok()
-                        ?? throw new InvalidOperationException($"add_company_alias answered {(int)response.StatusCode} with no company.");
-                }
-                catch (TrackberryException error)
-                {
-                    // The company was created or changed already: the result still carries it.
-                    return new CompanySyncResult(ErpSyncOutcome.Failed, item, company, error);
-                }
-                if (outcome == ErpSyncOutcome.Unchanged)
+                var before = company.Aliases?.Count ?? 0;
+                var response = await api.AddCompanyAliasAsync(company.Id, new AddCompanyAliasRequest(alias!), cancellationToken: cancellationToken).ConfigureAwait(false);
+                company = response.Ok()
+                    ?? throw new InvalidOperationException($"add_company_alias answered {(int)response.StatusCode} with no company.");
+                known.Value = company;
+                if ((company.Aliases?.Count ?? 0) > before && outcome == ErpSyncOutcome.Unchanged)
                     outcome = ErpSyncOutcome.Updated;
             }
 
             return new CompanySyncResult(outcome, item, company, null);
         }
 
-        private static async Task<CompanyList> FindCompaniesAsync(ICompaniesApi api, ErpCompany item, CancellationToken cancellationToken)
+        /// <summary>The one company the lookup finds, null when none, an <see cref="AmbiguousLookupException"/> when more.</summary>
+        private static async Task<Company?> FindOneCompanyAsync(ICompaniesApi api, ErpCompany item, bool withRole, CancellationToken cancellationToken)
+        {
+            var page = await FindCompaniesAsync(api, item, withRole, cancellationToken).ConfigureAwait(false);
+            if (page.Data.Count > 1 || page.HasMore)
+                throw Ambiguous("companies", withRole ? $"ERP code {item.ErpCode} as a {RoleName(item.Role)}" : $"ERP code {item.ErpCode}", page.Data.Select(c => c.Id).ToList(), page.HasMore);
+            return page.Data.Count == 0 ? null : page.Data[0];
+        }
+
+        private static async Task<CompanyList> FindCompaniesAsync(ICompaniesApi api, ErpCompany item, bool withRole, CancellationToken cancellationToken)
         {
             var response = await api.ListCompaniesAsync(
-                role: new Option<string>(RoleName(item.Role)),
+                role: withRole ? new Option<string>(RoleName(item.Role)) : default,
                 erpCode: new Option<string>(item.ErpCode),
                 limit: new Option<int>(LookupLimit),
                 cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -432,10 +471,14 @@ namespace Trackberry
                 country: item.Country == null ? default : new Option<string?>(item.Country),
                 erpCode: new Option<string?>(item.ErpCode));
 
-        /// <summary>Sends a PATCH with only what differs (never <c>roles</c>: it replaces the whole list), or nothing.</summary>
+        /// <summary>
+        /// Sends a PATCH with only what differs, or nothing. Never <c>roles</c> (it replaces the whole list) and never
+        /// <c>erp_code</c> (the lookup ignores case and the server keeps the stored spelling, so a case-only
+        /// difference is no difference).
+        /// </summary>
         private static async Task<(Company Company, ErpSyncOutcome Outcome)> UpdateCompanyAsync(ICompaniesApi api, ErpCompany item, Company current, CancellationToken cancellationToken)
         {
-            Option<string?> name = default, country = default, erpCode = default;
+            Option<string?> name = default, country = default;
             var changed = false;
 
             if (!string.IsNullOrWhiteSpace(item.Name) && !string.Equals(item.Name, current.Name, StringComparison.Ordinal))
@@ -448,19 +491,11 @@ namespace Trackberry
                 country = new Option<string?>(item.Country);
                 changed = true;
             }
-            // The lookup ignores case, so the code matched may differ from ours in case only; fix that on the default code.
-            if (current.ErpCode != null
-                && string.Equals(item.ErpCode, current.ErpCode, StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(item.ErpCode, current.ErpCode, StringComparison.Ordinal))
-            {
-                erpCode = new Option<string?>(item.ErpCode);
-                changed = true;
-            }
 
             if (!changed)
                 return (current, ErpSyncOutcome.Unchanged);
 
-            var response = await api.UpdateCompanyAsync(current.Id, new UpdateCompanyRequest(name: name, country: country, erpCode: erpCode), cancellationToken: cancellationToken).ConfigureAwait(false);
+            var response = await api.UpdateCompanyAsync(current.Id, new UpdateCompanyRequest(name: name, country: country), cancellationToken: cancellationToken).ConfigureAwait(false);
             var updated = response.Ok()
                 ?? throw new InvalidOperationException($"update_company answered {(int)response.StatusCode} with no company.");
             return (updated, ErpSyncOutcome.Updated);
@@ -471,6 +506,8 @@ namespace Trackberry
         /// <summary>Lower-cases and keeps only letters and digits, the way aliases are compared.</summary>
         internal static string NormalizeAlias(string value)
         {
+            // Composed form first, so "Peña" typed with a combining tilde equals the single-character one.
+            value = value.Normalize(NormalizationForm.FormC);
             var builder = new StringBuilder(value.Length);
             foreach (var c in value)
             {

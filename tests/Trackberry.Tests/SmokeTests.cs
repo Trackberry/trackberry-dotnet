@@ -127,12 +127,13 @@ public class SmokeTests : IDisposable
         var result = await _client.SyncCompanyAsync(new ErpCompany
         {
             ErpCode = "S-1042",
-            Name = "Agro Andes SAC",
             Role = ErpCompanyRole.Supplier,
-            Aliases = new[] { "Agro Andes Norte" },
+            Aliases = new[] { "Example Fruit" },
         });
 
-        Assert.Equal(ErpSyncOutcome.Updated, result.Outcome);
+        // The mock answers the alias POST with the example company, whose aliases did not grow: Unchanged. A body
+        // the spec refused would be a 422 and a Failed result.
+        Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
         Assert.Null(result.Error);
         Assert.StartsWith("cmp_", result.Company!.Id);
     }

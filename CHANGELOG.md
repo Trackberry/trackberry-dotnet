@@ -4,7 +4,8 @@ Versions follow [semantic versioning](https://semver.org): tag `v0.1.0` publishe
 
 ## Unreleased
 
-- ERP sync helpers on `TrackberryClient`: `SyncProductAsync` / `SyncProductsAsync` upsert ERP articles (found by ERP article and sub-article number, else SKU) and `SyncCompanyAsync` / `SyncCompaniesAsync` upsert ERP customers, suppliers or forwarders (found by ERP code and role, aliases added). They create, send a PATCH with only what differs, or send nothing, and answer with an `ErpSyncOutcome` (`Created`, `Updated`, `Unchanged`, `Failed`) per item. A lookup that finds more than one record fails with `AmbiguousLookupException` rather than guessing. See "Keeping articles and customers in sync" in the README.
+- ERP sync helpers on `TrackberryClient`: `SyncProductAsync` / `SyncProductsAsync` upsert ERP articles (found by ERP article and sub-article number, then by SKU) and `SyncCompanyAsync` / `SyncCompaniesAsync` upsert ERP customers, suppliers or forwarders (found by ERP code and role, aliases added, never an `erp_code` change). They trim their input, create, send a PATCH with only what differs, or send nothing, and answer with an `ErpSyncOutcome` (`Created`, `Updated`, `Unchanged`, `Failed`) per item; a failed result carries the record when there is one. A lookup that finds more than one record fails with `AmbiguousLookupException`, and an ERP code held by a company of another role with `ErpSyncConflictException`, rather than guessing. A batch records the API's 4xx errors about an item and carries on, but aborts on a bad token, a missing scope, the rate limit, a 5xx, transport failures, cancellation and JSON errors. See "Keeping articles and customers in sync" in the README.
+- Enum lists (a company's `roles`, a product's `wildcard_attributes`) are now written and read in snake_case.
 
 ## 0.1.0 (2026-12-05)
 
