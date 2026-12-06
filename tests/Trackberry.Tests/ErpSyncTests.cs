@@ -231,8 +231,8 @@ public class ErpSyncTests
         Assert.EndsWith("/products/prd_310", fake.Requests[2].Uri.AbsolutePath);
         // The API refuses new ERP numbers without all five attributes in the same request.
         Assert.Equal(
-            new[] { "calibre", "erp_article_number", "erp_sub_article_number", "origin_country", "pack_format", "produce", "variety" },
-            Keys(Body(fake, 2)));
+            new[] { "calibre", "erp_article_number", "erp_sub_article_number", "organic", "origin_country", "pack_format", "produce", "variety" },
+            Keys(Body(fake, 2)));  // Organic goes along with the five.
         Assert.Equal("11049", (string?)Body(fake, 2)["erp_article_number"]);
     }
 
@@ -517,6 +517,29 @@ public class ErpSyncTests
         using var client = Clients.Make(fake, configure: options => options.MaxRetries = 0);
 
         await Assert.ThrowsAsync<HttpRequestException>(() => client.SyncProductsAsync(new[] { Avocado(), Avocado() }));
+        Assert.Single(fake.Requests);  // The second item was never tried.
+    }
+
+    [Fact]
+    public async Task A_batch_aborts_on_the_rate_limit_once_the_retries_are_spent()
+    {
+        var fake = new FakeHandler().Error(HttpStatusCode.TooManyRequests, "rate_limit_error", "rate_limited");
+        using var client = Clients.Make(fake, configure: options => options.MaxRetries = 0);
+
+        await Assert.ThrowsAsync<RateLimitException>(() => client.SyncProductsAsync(new[] { Avocado(), Avocado() }));
+        Assert.Single(fake.Requests);
+    }
+
+    [Fact]
+    public async Task Runs_of_whitespace_inside_a_string_collapse_as_the_server_does()
+    {
+        var fake = new FakeHandler().Json(HttpStatusCode.OK, ProductPage(false, StoredProduct()));
+        using var client = Clients.Make(fake);
+
+        var result = await client.SyncProductAsync(Avocado(draft => draft.Description = "Hass   avocado,\t4 kg  box"));
+
+        Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
+        Assert.Single(fake.Requests);
     }
 
     // ------------------------------------------------------------------ companies
@@ -705,13 +728,13 @@ public class ErpSyncTests
     }
 
     [Fact]
-    public async Task An_alias_differing_in_case_or_accents_only_is_not_added()
+    public async Task An_alias_in_another_case_or_with_a_combining_tilde_is_the_same_alias_and_is_not_sent()
     {
-        var fake = new FakeHandler().Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany(edit: c => c["aliases"] = new JsonArray("Peña Hermanos"))));
+        var fake = new FakeHandler().Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany(edit: c => c["aliases"] = new JsonArray("Peña Example Fruit"))));
         using var client = Clients.Make(fake);
 
         // Upper case, and the ñ written as n plus a combining tilde.
-        var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "C-1001", Aliases = new[] { "PEN\u0303A HERMANOS", "peña hermanos" } });
+        var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "C-1001", Aliases = new[] { "PEN\u0303A EXAMPLE FRUIT", "peña example fruit" } });
 
         Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
         Assert.Single(fake.Requests);
@@ -733,11 +756,29 @@ public class ErpSyncTests
     }
 
     [Fact]
+    public async Task A_create_that_says_company_exists_and_a_code_held_without_the_role_is_a_conflict()
+    {
+        var fake = new FakeHandler()
+            .Json(HttpStatusCode.OK, CompanyPage())
+            .Json(HttpStatusCode.OK, CompanyPage())
+            .Error(HttpStatusCode.BadRequest, "invalid_request_error", "company_exists", "That name is company cmp_9.")
+            .Json(HttpStatusCode.OK, CompanyPage())
+            .Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany("cmp_41", c => c["roles"] = new JsonArray("supplier"))));
+        using var client = Clients.Make(fake);
+
+        var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "C-1001", Name = "Acme Produce" });
+
+        Assert.Equal("cmp_41", Assert.IsType<ErpSyncConflictException>(result.Error).CompanyId);
+        Assert.Null(Query(fake, 4)["role"]);
+        Assert.Equal(5, fake.Requests.Count);
+    }
+
+    [Fact]
     public async Task A_failed_patch_leaves_the_result_carrying_the_company_found()
     {
         var fake = new FakeHandler()
             .Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany(edit: c => c["name"] = "Old Name")))
-            .Error(HttpStatusCode.Conflict, "invalid_request_error", "company_exists", "That name is company cmp_9.");
+            .Error(HttpStatusCode.BadRequest, "invalid_request_error", "company_exists", "That name is company cmp_9.");
         using var client = Clients.Make(fake);
 
         var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "C-1001", Name = "Acme Produce" });

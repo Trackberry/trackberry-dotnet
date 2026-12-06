@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Trackberry.Api;
@@ -91,8 +92,10 @@ namespace Trackberry
             !(error is AuthenticationException || error is PermissionException || error is RateLimitException)
             && (int)error.StatusCode >= 400 && (int)error.StatusCode < 500;
 
-        /// <summary>Trims every string and turns a whitespace-only one into null.</summary>
-        private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value!.Trim();
+        private static readonly Regex WhitespaceRun = new Regex(@"\s+", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+        /// <summary>Trims a string, collapses each run of whitespace inside it to one space (the server does too) and turns a whitespace-only one into null.</summary>
+        private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : WhitespaceRun.Replace(value!.Trim(), " ");
 
         private static ErpProduct Clean(ErpProduct item) => new ErpProduct
         {
@@ -112,7 +115,7 @@ namespace Trackberry
 
         private static ErpCompany Clean(ErpCompany item) => new ErpCompany
         {
-            ErpCode = item.ErpCode?.Trim() ?? string.Empty,
+            ErpCode = Trimmed(item.ErpCode) ?? string.Empty,
             Name = Trimmed(item.Name),
             Country = Trimmed(item.Country),
             Aliases = (item.Aliases ?? Array.Empty<string>()).Select(Trimmed).Where(alias => alias != null).Select(alias => alias!).ToList(),
@@ -304,7 +307,8 @@ namespace Trackberry
                 originCountry = new Option<string?>(item.OriginCountry);
                 changed = true;
             }
-            if ((attributes || item.Organic != null) && item.Organic != current.Organic)
+            // Organic is not one of the five, but it goes along when the numbers change.
+            if ((attributes && numbersChanged) || ((attributes || item.Organic != null) && item.Organic != current.Organic))
             {
                 organic = new Option<bool?>(item.Organic);
                 changed = true;
@@ -380,9 +384,7 @@ namespace Trackberry
                 // code is unique across all of them: a company that holds it is not ours to create or change.
                 var other = await FindOneCompanyAsync(api, item, false, cancellationToken).ConfigureAwait(false);
                 if (other != null)
-                    throw new ErpSyncConflictException(
-                        $"The ERP code {item.ErpCode} belongs to company {other.Id}, which is not a {RoleName(item.Role)} (or is the organization's own company). Nothing was changed.",
-                        other.Id);
+                    throw Conflict(item, other);
             }
 
             Company company;
@@ -404,11 +406,17 @@ namespace Trackberry
                     // company_exists is about the name or an alias, not the code: a company Trackberry knows from
                     // documents has no ERP code yet. Look once more by role and code; if that finds nothing, the
                     // original error stands (its message names the company).
-                    var again = await FindCompaniesAsync(api, item, true, cancellationToken).ConfigureAwait(false);
-                    if (again.Data.Count != 1 || again.HasMore)
+                    var again = await FindOneCompanyAsync(api, item, true, cancellationToken).ConfigureAwait(false);
+                    if (again == null)
+                    {
+                        // As in the main lookup: a hit without the role is a conflict, none is the original error.
+                        var other = await FindOneCompanyAsync(api, item, false, cancellationToken).ConfigureAwait(false);
+                        if (other != null)
+                            throw Conflict(item, other);
                         throw;
-                    known.Value = again.Data[0];
-                    (company, outcome) = await UpdateCompanyAsync(api, item, again.Data[0], cancellationToken).ConfigureAwait(false);
+                    }
+                    known.Value = again;
+                    (company, outcome) = await UpdateCompanyAsync(api, item, again, cancellationToken).ConfigureAwait(false);
                 }
             }
             else
@@ -532,6 +540,11 @@ namespace Trackberry
             ErpCompanyRole.Forwarder => CreateCompanyRequest.RolesEnum.Forwarder,
             _ => throw new ErpSyncValidationException($"Unknown role {role}."),
         };
+
+        private static ErpSyncConflictException Conflict(ErpCompany item, Company other) =>
+            new ErpSyncConflictException(
+                $"The ERP code {item.ErpCode} belongs to company {other.Id}, which is not a {RoleName(item.Role)} (or is the organization's own company). Nothing was changed.",
+                other.Id);
 
         private static AmbiguousLookupException Ambiguous(string what, string key, IReadOnlyList<string> ids, bool moreExist)
         {

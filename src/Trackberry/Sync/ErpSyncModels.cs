@@ -44,7 +44,7 @@ namespace Trackberry
     /// those forms, and any other spelling makes every run report <see cref="ErpSyncOutcome.Updated"/>. The same goes
     /// for <c>UK</c>, which is stored as <c>GB</c>, and for <see cref="PackFormat"/>, which the server compares by
     /// weight (<c>6000 g</c> and <c>6 kg</c> are the same pack): send the stored form. Every string is trimmed, and a
-    /// whitespace-only one counts as null. When the item has both ERP numbers and a SKU and the numbers find
+    /// whitespace-only one counts as null (runs of whitespace inside one collapse to a single space, as the server does for a SKU, description and unit). When the item has both ERP numbers and a SKU and the numbers find
     /// nothing, the article is looked up by SKU before one is created, and the update then gives it the numbers.
     /// </summary>
     public sealed class ErpProduct
@@ -90,14 +90,17 @@ namespace Trackberry
     /// One company of the ERP as <c>SyncCompanyAsync</c> takes it: a customer by default, or a supplier or forwarder.
     /// The company is found by its ERP code among the companies with that role (the lookup leaves out the
     /// organization's own companies and those with other roles). Strings are trimmed, and a whitespace-only one
-    /// counts as null. Country <c>UK</c> is stored as <c>GB</c>, and aliases are compared the way Trackberry
-    /// does, folding legal-form spellings (<c>S.L.</c>, <c>SL</c>): send the stored form or every run reports
-    /// <see cref="ErpSyncOutcome.Updated"/>.
+    /// counts as null; runs of whitespace inside one collapse to a single space, as the server does with a name.
+    /// Country <c>UK</c> is stored as <c>GB</c>: send <c>GB</c>, or every run reports
+    /// <see cref="ErpSyncOutcome.Updated"/>. Aliases are compared the way Trackberry does, folding legal-form
+    /// spellings (<c>S.L.</c> and <c>Sociedad Limitada</c>); one it already holds in another spelling reports
+    /// <see cref="ErpSyncOutcome.Unchanged"/> but is still sent, as a request that changes nothing, on every run.
     /// <para>
     /// A company Trackberry already knows without this ERP code (it came from documents) is not found, so creating it
     /// fails with <c>company_exists</c>, since that is about its name or an alias. Set its ERP code once in
     /// Trackberry or with <c>update_company</c>, and the helper finds it from then on. A code held by a company
-    /// of another role, or by an own company, is not found by the lookup either, so the create fails with a 400.
+    /// of another role, or by an own company, is not found by the role lookup; a second lookup by code alone finds
+    /// it, and the item fails with <see cref="ErpSyncConflictException"/>, creating and changing nothing.
     /// </para>
     /// </summary>
     public sealed class ErpCompany
@@ -167,10 +170,10 @@ namespace Trackberry
         /// <summary>The item this result is for, to map results back to your rows.</summary>
         public ErpCompany Item { get; }
 
-        /// <summary>The company as Trackberry has it now. A failed item still carries it when the company was created or changed before an alias could not be added; null when it was never found.</summary>
+        /// <summary>The company as Trackberry has it now. A failed item still carries it when it got as far as finding, creating or changing the company (a PATCH or an alias add that failed after the lookup found it, or after it was created); null when it was never found.</summary>
         public Company? Company { get; }
 
-        /// <summary>Why the item failed: a <see cref="TrackberryException"/>, an <see cref="ErpSyncValidationException"/> or an <see cref="AmbiguousLookupException"/>. Null unless <see cref="Outcome"/> is <see cref="ErpSyncOutcome.Failed"/>.</summary>
+        /// <summary>Why the item failed: a <see cref="TrackberryException"/>, an <see cref="ErpSyncValidationException"/>, an <see cref="ErpSyncConflictException"/> (the ERP code belongs to a company of another role) or an <see cref="AmbiguousLookupException"/>. Null unless <see cref="Outcome"/> is <see cref="ErpSyncOutcome.Failed"/>.</summary>
         public Exception? Error { get; }
 
         /// <summary>Throws <see cref="Error"/> when the item failed (keeping its stack trace); otherwise returns this result.</summary>

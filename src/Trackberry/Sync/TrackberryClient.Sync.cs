@@ -39,7 +39,8 @@ namespace Trackberry
 
         /// <summary>
         /// <see cref="SyncProductAsync"/> for each item in turn: one result per item, in the order given. A failed
-        /// item does not stop the others.
+        /// item does not stop the others, but an error that would hit every item (a bad token, a missing scope, the
+        /// rate limit, a 5xx, a network failure, cancellation) is thrown and aborts the batch; running it again is safe.
         /// </summary>
         public Task<IReadOnlyList<ProductSyncResult>> SyncProductsAsync(IEnumerable<ErpProduct> items, CancellationToken cancellationToken = default) =>
             ErpSync.SyncProductsAsync(ProductsAndOrders, items, cancellationToken);
@@ -56,7 +57,8 @@ namespace Trackberry
 
         /// <summary>
         /// <see cref="SyncCompanyAsync"/> for each item in turn: one result per item, in the order given. A failed
-        /// item does not stop the others.
+        /// item does not stop the others, but an error that would hit every item (a bad token, a missing scope, the
+        /// rate limit, a 5xx, a network failure, cancellation) is thrown and aborts the batch; running it again is safe.
         /// </summary>
         public Task<IReadOnlyList<CompanySyncResult>> SyncCompaniesAsync(IEnumerable<ErpCompany> items, CancellationToken cancellationToken = default) =>
             ErpSync.SyncCompaniesAsync(Companies, items, cancellationToken);
