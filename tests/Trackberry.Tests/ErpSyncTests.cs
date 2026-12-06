@@ -103,9 +103,10 @@ public class ErpSyncTests
     // ------------------------------------------------------------------ products
 
     [Fact]
-    public async Task A_new_article_is_looked_up_by_its_erp_numbers_then_created_with_all_five_attributes()
+    public async Task A_new_article_is_looked_up_by_its_erp_numbers_then_by_sku_then_created_with_all_five_attributes()
     {
         var fake = new FakeHandler()
+            .Json(HttpStatusCode.OK, ProductPage())
             .Json(HttpStatusCode.OK, ProductPage())
             .Json(HttpStatusCode.Created, StoredProduct().ToJsonString());
         using var client = Clients.Make(fake);
@@ -118,18 +119,25 @@ public class ErpSyncTests
         Assert.Equal("prd_310", result.Product!.Id);
         Assert.Null(result.Error);
 
-        Assert.Equal(2, fake.Requests.Count);
+        Assert.Equal(3, fake.Requests.Count);
         Assert.Equal(HttpMethod.Get, fake.Requests[0].Method);
         var lookup = Query(fake, 0);
         Assert.Equal("11049", lookup["erp_article_number"]);
         Assert.Equal("21", lookup["erp_sub_article_number"]);
         Assert.Null(lookup["sku"]);
-        Assert.Null(lookup["status"]);
+        Assert.Null(lookup["status"]);  // Discontinued products must be found too.
+        Assert.Equal("5", lookup["limit"]);
 
-        Assert.Equal(HttpMethod.Post, fake.Requests[1].Method);
-        Assert.EndsWith("/products", fake.Requests[1].Uri.AbsolutePath);
-        Assert.False(string.IsNullOrEmpty(fake.Requests[1].Header("Idempotency-Key")));
-        var body = Body(fake, 1);
+        var bySku = Query(fake, 1);
+        Assert.Equal("AVO-HASS-4KG", bySku["sku"]);
+        Assert.Null(bySku["erp_article_number"]);
+        Assert.Null(bySku["status"]);
+        Assert.Equal("5", bySku["limit"]);
+
+        Assert.Equal(HttpMethod.Post, fake.Requests[2].Method);
+        Assert.EndsWith("/products", fake.Requests[2].Uri.AbsolutePath);
+        Assert.False(string.IsNullOrEmpty(fake.Requests[2].Header("Idempotency-Key")));
+        var body = Body(fake, 2);
         Assert.Equal(
             new[] { "calibre", "description", "erp_article_number", "erp_sub_article_number", "organic", "origin_country", "pack_format", "produce", "sku", "unit", "variety" },
             Keys(body));
@@ -206,9 +214,10 @@ public class ErpSyncTests
     }
 
     [Fact]
-    public async Task Giving_erp_numbers_to_an_article_that_had_none_sends_all_five_attributes_along()
+    public async Task An_article_the_erp_numbers_do_not_find_is_found_by_sku_and_given_the_numbers_with_all_five_attributes()
     {
         var fake = new FakeHandler()
+            .Json(HttpStatusCode.OK, ProductPage())
             .Json(HttpStatusCode.OK, ProductPage(false, StoredProduct(edit: p => { p["erp_article_number"] = null; p["erp_sub_article_number"] = null; })))
             .Json(HttpStatusCode.OK, StoredProduct().ToJsonString());
         using var client = Clients.Make(fake);
@@ -216,10 +225,78 @@ public class ErpSyncTests
         var result = await client.SyncProductAsync(Avocado());
 
         Assert.Equal(ErpSyncOutcome.Updated, result.Outcome);
+        Assert.Equal("11049", Query(fake, 0)["erp_article_number"]);
+        Assert.Equal("AVO-HASS-4KG", Query(fake, 1)["sku"]);
+        Assert.Equal(HttpMethod.Patch, fake.Requests[2].Method);
+        Assert.EndsWith("/products/prd_310", fake.Requests[2].Uri.AbsolutePath);
         // The API refuses new ERP numbers without all five attributes in the same request.
         Assert.Equal(
             new[] { "calibre", "erp_article_number", "erp_sub_article_number", "origin_country", "pack_format", "produce", "variety" },
-            Keys(Body(fake, 1)));
+            Keys(Body(fake, 2)));
+        Assert.Equal("11049", (string?)Body(fake, 2)["erp_article_number"]);
+    }
+
+    [Fact]
+    public async Task The_sku_fallback_is_ambiguous_when_the_sku_finds_two_articles()
+    {
+        var fake = new FakeHandler()
+            .Json(HttpStatusCode.OK, ProductPage())
+            .Json(HttpStatusCode.OK, ProductPage(false, StoredProduct("prd_310"), StoredProduct("prd_411")));
+        using var client = Clients.Make(fake);
+
+        var result = await client.SyncProductAsync(Avocado());
+
+        var error = Assert.IsType<AmbiguousLookupException>(result.Error);
+        Assert.Equal(new[] { "prd_310", "prd_411" }, error.Ids);
+        Assert.Equal(2, fake.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Strings_are_trimmed_and_a_blank_one_counts_as_null()
+    {
+        var fake = new FakeHandler().Json(HttpStatusCode.OK, ProductPage(false, StoredProduct()));
+        using var client = Clients.Make(fake);
+
+        var result = await client.SyncProductAsync(Avocado(draft =>
+        {
+            draft.ErpArticleNumber = " 11049 ";
+            draft.ErpSubArticleNumber = "21\n";
+            draft.Sku = "  AVO-HASS-4KG ";
+            draft.Description = " Hass avocado, 4 kg box ";
+            draft.Unit = "   ";          // Blank: leave as it is.
+            draft.OriginCountry = " PE";
+        }));
+
+        Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
+        Assert.Single(fake.Requests);
+        Assert.Equal("11049", Query(fake, 0)["erp_article_number"]);
+        Assert.Equal("21", Query(fake, 0)["erp_sub_article_number"]);
+        Assert.Equal(" 11049 ", result.Item.ErpArticleNumber);  // The item is the caller's own.
+    }
+
+    [Fact]
+    public async Task A_stored_article_with_wildcard_attributes_is_read_and_synced()
+    {
+        var wildcards = new JsonArray("calibre", "pack_format", "origin_country");
+        var fake = new FakeHandler().Json(HttpStatusCode.OK, ProductPage(false, StoredProduct(edit: p =>
+        {
+            p["wildcard_attributes"] = wildcards.DeepClone();
+            p["calibre"] = null;
+            p["pack_format"] = null;
+            p["origin_country"] = null;
+        })));
+        using var client = Clients.Make(fake);
+
+        var result = await client.SyncProductAsync(Avocado(draft =>
+        {
+            draft.Calibre = null;
+            draft.PackFormat = null;
+            draft.OriginCountry = null;
+        }));
+
+        Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
+        Assert.Equal(3, result.Product!.WildcardAttributes.Count);
+        Assert.Contains(Trackberry.Model.Product.WildcardAttributesEnum.PackFormat, result.Product.WildcardAttributes);
     }
 
     [Fact]
@@ -278,7 +355,7 @@ public class ErpSyncTests
     [Fact]
     public async Task A_discontinued_article_that_is_absent_is_not_created()
     {
-        var fake = new FakeHandler().Json(HttpStatusCode.OK, ProductPage());
+        var fake = new FakeHandler().Json(HttpStatusCode.OK, ProductPage()).Json(HttpStatusCode.OK, ProductPage());
         using var client = Clients.Make(fake);
 
         var result = await client.SyncProductAsync(Avocado(draft => draft.Discontinued = true));
@@ -286,7 +363,8 @@ public class ErpSyncTests
         Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
         Assert.Null(result.Product);
         Assert.Null(result.Error);
-        Assert.Single(fake.Requests);  // The lookup only: no POST.
+        Assert.Equal(2, fake.Requests.Count);  // The two lookups only: no POST.
+        Assert.All(fake.Requests, request => Assert.Equal(HttpMethod.Get, request.Method));
     }
 
     [Fact]
@@ -354,6 +432,7 @@ public class ErpSyncTests
     {
         var fake = new FakeHandler()
             .Json(HttpStatusCode.OK, ProductPage())
+            .Json(HttpStatusCode.OK, ProductPage())
             .Error(HttpStatusCode.BadRequest, "invalid_request_error", "product_exists", "That SKU is product prd_310.")
             .Json(HttpStatusCode.OK, ProductPage(false, StoredProduct(edit: p => p["description"] = "Old description")))
             .Json(HttpStatusCode.OK, StoredProduct().ToJsonString());
@@ -362,14 +441,17 @@ public class ErpSyncTests
         var result = await client.SyncProductAsync(Avocado());
 
         Assert.Equal(ErpSyncOutcome.Updated, result.Outcome);
-        Assert.Equal(new[] { HttpMethod.Get, HttpMethod.Post, HttpMethod.Get, HttpMethod.Patch }, fake.Requests.Select(r => r.Method).ToArray());
-        Assert.Equal(new[] { "description" }, Keys(Body(fake, 3)));
+        Assert.Equal(new[] { HttpMethod.Get, HttpMethod.Get, HttpMethod.Post, HttpMethod.Get, HttpMethod.Patch }, fake.Requests.Select(r => r.Method).ToArray());
+        Assert.Equal("AVO-HASS-4KG", Query(fake, 3)["sku"]);  // product_exists is about the SKU.
+        Assert.Null(Query(fake, 3)["erp_article_number"]);
+        Assert.Equal(new[] { "description" }, Keys(Body(fake, 4)));
     }
 
     [Fact]
     public async Task A_product_exists_error_with_nothing_to_find_is_a_failure_with_the_original_error()
     {
         var fake = new FakeHandler()
+            .Json(HttpStatusCode.OK, ProductPage())
             .Json(HttpStatusCode.OK, ProductPage())
             .Error(HttpStatusCode.BadRequest, "invalid_request_error", "product_exists")
             .Json(HttpStatusCode.OK, ProductPage());
@@ -380,16 +462,18 @@ public class ErpSyncTests
         Assert.Equal(ErpSyncOutcome.Failed, result.Outcome);
         var error = Assert.IsType<InvalidRequestException>(result.Error);
         Assert.Equal("product_exists", error.Code);
-        Assert.Equal(3, fake.Requests.Count);
+        Assert.Equal(4, fake.Requests.Count);
     }
 
     [Fact]
     public async Task A_batch_carries_on_past_a_failed_item_and_answers_in_order()
     {
         var fake = new FakeHandler()
-            .Json(HttpStatusCode.OK, ProductPage())                                                                  // item 1: absent
+            .Json(HttpStatusCode.OK, ProductPage())                                                                  // item 1: not found by the pair
+            .Json(HttpStatusCode.OK, ProductPage())                                                                  // item 1: nor by SKU
             .Json(HttpStatusCode.Created, StoredProduct("prd_1").ToJsonString())                                     // item 1: created
-            .Json(HttpStatusCode.OK, ProductPage())                                                                  // item 2: absent
+            .Json(HttpStatusCode.OK, ProductPage())                                                                  // item 2: not found by the pair
+            .Json(HttpStatusCode.OK, ProductPage())                                                                  // item 2: nor by SKU
             .Error(HttpStatusCode.BadRequest, "invalid_request_error", "erp_attributes_incomplete", "Missing variety.", "variety")  // item 2: refused
             .Json(HttpStatusCode.OK, ProductPage(false, StoredProduct("prd_3")));                                    // item 3: matches
         using var client = Clients.Make(fake);
@@ -411,7 +495,7 @@ public class ErpSyncTests
         Assert.Equal("erp_attributes_incomplete", error.Code);
         Assert.Equal("variety", error.Param);
         Assert.Equal("prd_3", results[2].Product!.Id);
-        Assert.Equal(5, fake.Requests.Count);
+        Assert.Equal(7, fake.Requests.Count);
     }
 
     [Fact]
@@ -466,6 +550,7 @@ public class ErpSyncTests
         var lookup = Query(fake, 0);
         Assert.Equal("customer", lookup["role"]);
         Assert.Equal("C-1001", lookup["erp_code"]);
+        Assert.Equal("5", lookup["limit"]);
         Assert.EndsWith("/companies", fake.Requests[0].Uri.AbsolutePath);
 
         Assert.Equal(HttpMethod.Post, fake.Requests[1].Method);
@@ -480,6 +565,19 @@ public class ErpSyncTests
         Assert.EndsWith("/companies/cmp_77/aliases", fake.Requests[2].Uri.AbsolutePath);
         Assert.Equal("Acme Produce S.L.", (string?)Body(fake, 2)["name"]);
         Assert.Equal("Acme Fruit", (string?)Body(fake, 3)["name"]);
+    }
+
+    [Fact]
+    public async Task Company_strings_are_trimmed_and_blank_aliases_are_dropped()
+    {
+        var fake = new FakeHandler().Json(HttpStatusCode.OK, CompanyPage(false, StoredCompany()));
+        using var client = Clients.Make(fake);
+
+        var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = " C-1001 ", Name = " Acme Produce ", Country = " ES ", Aliases = new[] { "  ", " acme produce " } });
+
+        Assert.Equal(ErpSyncOutcome.Unchanged, result.Outcome);
+        Assert.Single(fake.Requests);
+        Assert.Equal("C-1001", Query(fake, 0)["erp_code"]);
     }
 
     [Fact]
@@ -619,7 +717,7 @@ public class ErpSyncTests
         var fake = new FakeHandler()
             .Json(HttpStatusCode.OK, CompanyPage())
             .Json(HttpStatusCode.Created, StoredCompany().ToJsonString())
-            .Error(HttpStatusCode.BadRequest, "invalid_request_error", "company_exists", "That spelling belongs to cmp_9.", "name");
+            .Error(HttpStatusCode.BadRequest, "invalid_request_error", "alias_taken", "That spelling belongs to cmp_9.", "name");
         using var client = Clients.Make(fake);
 
         var result = await client.SyncCompanyAsync(new ErpCompany { ErpCode = "C-1001", Name = "Acme Produce", Aliases = new[] { "Acme Fruit" } });
@@ -627,7 +725,7 @@ public class ErpSyncTests
         Assert.Equal(ErpSyncOutcome.Failed, result.Outcome);
         Assert.Equal("cmp_77", result.Company!.Id);
         var error = Assert.IsType<InvalidRequestException>(result.Error);
-        Assert.Equal("company_exists", error.Code);
+        Assert.Equal("alias_taken", error.Code);
     }
 
     [Fact]

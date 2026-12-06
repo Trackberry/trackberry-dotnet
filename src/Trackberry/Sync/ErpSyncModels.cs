@@ -41,7 +41,11 @@ namespace Trackberry
     /// "any value" and clears the stored one), or a <see cref="Sku"/> alone (a null attribute then means
     /// "leave as it is"). Send <see cref="Produce"/> as the English produce name in lower case and
     /// <see cref="OriginCountry"/> as the ISO alpha-2 code (<c>PE</c>, not <c>Peru</c>): Trackberry stores
-    /// those forms, and any other spelling makes every run report <see cref="ErpSyncOutcome.Updated"/>.
+    /// those forms, and any other spelling makes every run report <see cref="ErpSyncOutcome.Updated"/>. The same goes
+    /// for <c>UK</c>, which is stored as <c>GB</c>, and for <see cref="PackFormat"/>, which the server compares by
+    /// weight (<c>6000 g</c> and <c>6 kg</c> are the same pack): send the stored form. Every string is trimmed, and a
+    /// whitespace-only one counts as null. When the item has both ERP numbers and a SKU and the numbers find
+    /// nothing, the article is looked up by SKU before one is created, and the update then gives it the numbers.
     /// </summary>
     public sealed class ErpProduct
     {
@@ -82,7 +86,20 @@ namespace Trackberry
         public bool Discontinued { get; init; }
     }
 
-    /// <summary>One company of the ERP as <c>SyncCompanyAsync</c> takes it: a customer by default, or a supplier or forwarder.</summary>
+    /// <summary>
+    /// One company of the ERP as <c>SyncCompanyAsync</c> takes it: a customer by default, or a supplier or forwarder.
+    /// The company is found by its ERP code among the companies with that role (the lookup leaves out the
+    /// organization's own companies and those with other roles). Strings are trimmed, and a whitespace-only one
+    /// counts as null. Country <c>UK</c> is stored as <c>GB</c>, and aliases are compared the way Trackberry
+    /// does, folding legal-form spellings (<c>S.L.</c>, <c>SL</c>): send the stored form or every run reports
+    /// <see cref="ErpSyncOutcome.Updated"/>.
+    /// <para>
+    /// A company Trackberry already knows without this ERP code (it came from documents) is not found, so creating it
+    /// fails with <c>company_exists</c>, since that is about its name or an alias. Set its ERP code once in
+    /// Trackberry or with <c>update_company</c>, and the helper finds it from then on. A code held by a company
+    /// of another role, or by an own company, is not found by the lookup either, so the create fails with a 400.
+    /// </para>
+    /// </summary>
     public sealed class ErpCompany
     {
         /// <summary>The ERP code, for example <c>C-1001</c>. The company is found by it (case aside) among the companies of <see cref="Role"/>.</summary>
@@ -188,7 +205,8 @@ namespace Trackberry
     /// <summary>
     /// The lookup found more than one record, so the helper does not guess which to change and writes
     /// nothing. For products this happens when a discontinued and an active product share an ERP number
-    /// pair; ERP codes of companies are not unique either.
+    /// pair. The API keeps a company's ERP code unique in the organization, so for companies it is a
+    /// safety net that should not fire.
     /// </summary>
     public sealed class AmbiguousLookupException : ErpSyncException
     {

@@ -17,7 +17,8 @@ namespace Trackberry
     /// The API's own errors and the helpers' (<see cref="ErpSyncValidationException"/>,
     /// <see cref="AmbiguousLookupException"/>) come back as <see cref="ErpSyncOutcome.Failed"/> results with
     /// <c>Error</c> set, so a batch carries on past a bad row; call <c>ThrowIfFailed()</c> on a result to have
-    /// it thrown instead. Cancellation, network failures and bugs are never swallowed.
+    /// it thrown instead. Cancellation, network failures (after the retries) and bugs are never swallowed: they
+    /// abort a batch, and running it again is safe because the helpers only write what differs.
     /// </summary>
     public sealed partial class TrackberryClient
     {

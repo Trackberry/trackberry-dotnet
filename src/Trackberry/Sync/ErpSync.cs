@@ -60,7 +60,9 @@ namespace Trackberry
                 throw new ArgumentNullException(nameof(item));
             try
             {
-                return await SyncProductCoreAsync(api, item, cancellationToken).ConfigureAwait(false);
+                var result = await SyncProductCoreAsync(api, Clean(item), cancellationToken).ConfigureAwait(false);
+                // The result carries the item as the caller gave it, not the trimmed copy.
+                return new ProductSyncResult(result.Outcome, item, result.Product, result.Error);
             }
             catch (TrackberryException error)
             {
@@ -72,25 +74,55 @@ namespace Trackberry
             }
         }
 
+        /// <summary>Trims every string and turns a whitespace-only one into null.</summary>
+        private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value!.Trim();
+
+        private static ErpProduct Clean(ErpProduct item) => new ErpProduct
+        {
+            Sku = Trimmed(item.Sku),
+            Description = Trimmed(item.Description),
+            Unit = Trimmed(item.Unit),
+            ErpArticleNumber = Trimmed(item.ErpArticleNumber),
+            ErpSubArticleNumber = Trimmed(item.ErpSubArticleNumber),
+            Produce = Trimmed(item.Produce),
+            Variety = Trimmed(item.Variety),
+            Calibre = Trimmed(item.Calibre),
+            PackFormat = Trimmed(item.PackFormat),
+            OriginCountry = Trimmed(item.OriginCountry),
+            Organic = item.Organic,
+            Discontinued = item.Discontinued,
+        };
+
+        private static ErpCompany Clean(ErpCompany item) => new ErpCompany
+        {
+            ErpCode = item.ErpCode?.Trim() ?? string.Empty,
+            Name = Trimmed(item.Name),
+            Country = Trimmed(item.Country),
+            Aliases = (item.Aliases ?? Array.Empty<string>()).Select(Trimmed).Where(alias => alias != null).Select(alias => alias!).ToList(),
+            Role = item.Role,
+        };
+
         private static async Task<ProductSyncResult> SyncProductCoreAsync(IProductsAndOrdersApi api, ErpProduct item, CancellationToken cancellationToken)
         {
-            // 1. Validate locally.
-            var hasArticle = !string.IsNullOrWhiteSpace(item.ErpArticleNumber);
-            var hasSub = !string.IsNullOrWhiteSpace(item.ErpSubArticleNumber);
+            // 1. Validate locally (the item is trimmed already: blank is null).
+            var hasArticle = item.ErpArticleNumber != null;
+            var hasSub = item.ErpSubArticleNumber != null;
             if (hasArticle != hasSub)
                 throw new ErpSyncValidationException("ErpArticleNumber and ErpSubArticleNumber go together: give both or neither.");
             var hasPair = hasArticle && hasSub;
-            var sku = string.IsNullOrWhiteSpace(item.Sku) ? null : item.Sku;
+            var sku = item.Sku;
             if (!hasPair && sku == null)
                 throw new ErpSyncValidationException("An article needs both ERP numbers or a SKU to be found by.");
 
-            // 2. Look it up (no status filter: a discontinued product must be found too).
-            var found = await FindProductsAsync(api, item, hasPair, sku, cancellationToken).ConfigureAwait(false);
-            if (found.Data.Count > 1 || found.HasMore)
-                throw Ambiguous("products", hasPair ? "that ERP article and sub-article number" : "that SKU", found.Data.Select(p => p.Id).ToList(), found.HasMore);
+            // 2. Look it up (no status filter: a discontinued product must be found too): by the ERP pair
+            // when there is one, and when that finds nothing, by SKU, since an article the catalogue
+            // already has may not carry the ERP numbers yet.
+            var found = await FindOneProductAsync(api, item, hasPair, sku, cancellationToken).ConfigureAwait(false);
+            if (found == null && hasPair && sku != null)
+                found = await FindOneProductAsync(api, item, false, sku, cancellationToken).ConfigureAwait(false);
 
             // 3. Absent.
-            if (found.Data.Count == 0)
+            if (found == null)
             {
                 if (item.Discontinued)
                     return new ProductSyncResult(ErpSyncOutcome.Unchanged, item, null, null);
@@ -107,7 +139,8 @@ namespace Trackberry
                 catch (InvalidRequestException exists) when (exists.Code == ProductExists)
                 {
                     // A retried POST whose first attempt landed, or another run was first: look once more.
-                    var again = await FindProductsAsync(api, item, hasPair, sku, cancellationToken).ConfigureAwait(false);
+                    // product_exists is about the SKU, so that is the key to look by.
+                    var again = await FindProductsAsync(api, item, false, sku, cancellationToken).ConfigureAwait(false);
                     if (again.Data.Count != 1 || again.HasMore)
                         throw;
                     return await UpdateProductAsync(api, item, again.Data[0], hasPair, cancellationToken).ConfigureAwait(false);
@@ -115,7 +148,16 @@ namespace Trackberry
             }
 
             // 4. Present.
-            return await UpdateProductAsync(api, item, found.Data[0], hasPair, cancellationToken).ConfigureAwait(false);
+            return await UpdateProductAsync(api, item, found, hasPair, cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>The one product the key finds, null when none, and an <see cref="AmbiguousLookupException"/> when more.</summary>
+        private static async Task<Product?> FindOneProductAsync(IProductsAndOrdersApi api, ErpProduct item, bool byPair, string? sku, CancellationToken cancellationToken)
+        {
+            var page = await FindProductsAsync(api, item, byPair, sku, cancellationToken).ConfigureAwait(false);
+            if (page.Data.Count > 1 || page.HasMore)
+                throw Ambiguous("products", byPair ? "that ERP article and sub-article number" : "that SKU", page.Data.Select(p => p.Id).ToList(), page.HasMore);
+            return page.Data.Count == 0 ? null : page.Data[0];
         }
 
         private static async Task<ProductList> FindProductsAsync(IProductsAndOrdersApi api, ErpProduct item, bool hasPair, string? sku, CancellationToken cancellationToken)
@@ -288,7 +330,9 @@ namespace Trackberry
                 throw new ArgumentNullException(nameof(item));
             try
             {
-                return await SyncCompanyCoreAsync(api, item, cancellationToken).ConfigureAwait(false);
+                var result = await SyncCompanyCoreAsync(api, Clean(item), cancellationToken).ConfigureAwait(false);
+                // The result carries the item as the caller gave it, not the trimmed copy.
+                return new CompanySyncResult(result.Outcome, item, result.Company, result.Error);
             }
             catch (TrackberryException error)
             {
@@ -306,7 +350,8 @@ namespace Trackberry
             if (string.IsNullOrWhiteSpace(item.ErpCode))
                 throw new ErpSyncValidationException("An ERP code is needed to find the company.");
 
-            // 2. Look it up. ERP codes are not unique: more than one match is an error, never a guess.
+            // 2. Look it up. The API keeps an ERP code unique, so more than one match should not happen; if it
+            // does, it is an error and never a guess.
             var found = await FindCompaniesAsync(api, item, cancellationToken).ConfigureAwait(false);
             if (found.Data.Count > 1 || found.HasMore)
                 throw Ambiguous("companies", $"ERP code {item.ErpCode} as a {RoleName(item.Role)}", found.Data.Select(c => c.Id).ToList(), found.HasMore);
