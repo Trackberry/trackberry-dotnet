@@ -129,6 +129,47 @@ await foreach (var company in trackberry.ListAllAsync((after, ct) => trackberry.
 
 It works with every operation that takes `starting_after`: shipments, pending shipments, messages, customer links, import reports, companies, alerts, checks, warehouses, closures, labels, automation runs, carrier free times, free time rules and tariffs, held emails, products, purchase orders, expected shipments and webhook deliveries. Stop early with `break`; only the pages you read are fetched.
 
+## Keeping articles and customers in sync
+
+To make Trackberry's articles and companies match the ERP's, call `SyncProductAsync` and `SyncCompanyAsync` once per ERP record (or `SyncProductsAsync` and `SyncCompaniesAsync` with a list). Each looks the record up, then creates it, changes only what differs, or sends nothing, so running the same data again reports `Unchanged` and writes nothing:
+
+```csharp
+var article = await trackberry.SyncProductAsync(new ErpProduct
+{
+    Sku = "AVO-HASS-4KG",
+    Description = "Hass avocado, 4 kg box",
+    Unit = "box",
+    ErpArticleNumber = "11049",       // numbers are strings: leading zeros survive
+    ErpSubArticleNumber = "21",
+    Produce = "avocado",              // the lower-case English name
+    Variety = "Hass",
+    PackFormat = "4 kg",
+    OriginCountry = "PE",             // the ISO alpha-2 code, not "Peru"
+    Organic = false,
+});
+Console.WriteLine($"{article.Outcome}: {article.Product?.Id}");   // Created, Updated or Unchanged
+
+var customer = await trackberry.SyncCompanyAsync(new ErpCompany
+{
+    ErpCode = "C-1001",
+    Name = "Acme Produce",
+    Country = "ES",
+    Aliases = new[] { "Acme Produce S.L.", "ACME PRODUCE SL" },   // other spellings, only ever added
+});
+```
+
+An article is found by its ERP article and sub-article number when the item has both (one without the other is invalid), otherwise by its SKU, among active and discontinued products alike. When it has the pair, the attributes (`Produce`, `Variety`, `Calibre`, `PackFormat`, `OriginCountry`, `Organic`) are the ERP's word: a null one means "any value" and clears the stored one; without the pair, null leaves it as it is. Send `Produce` and `OriginCountry` in the forms Trackberry stores (`avocado`, `PE`), or every run finds a difference and reports `Updated`. `Discontinued = true` flags an existing article as discontinued and creates nothing for an absent one; `false` reinstates a discontinued one. A company is found by `ErpCode` among the companies with its `Role` (`Customer` unless you set `Supplier` or `Forwarder`), and the role is only set when the company is created. Aliases are compared ignoring case and punctuation, and none is ever removed.
+
+A result carries the `Outcome` (`Created`, `Updated`, `Unchanged` or `Failed`), the `Item` you passed, the `Product` or `Company` as Trackberry has it now, and the `Error` when it failed. Failures do not throw: a batch carries on past a bad row and returns one result per item, in order. The error is a `TrackberryException` (branch on its `Code`), an `ErpSyncValidationException` (nothing was sent: a missing SKU, a blank ERP code) or an `AmbiguousLookupException` when the lookup found more than one record, which happens when a discontinued and an active article share an ERP number pair or two companies share an ERP code. Its `Ids` name them and nothing is written, because the helper never guesses. Call `result.ThrowIfFailed()` to have a failure thrown instead. Cancellation and network failures after the retries are not swallowed: they throw out of the call, a batch included.
+
+```csharp
+foreach (var row in await trackberry.SyncProductsAsync(articlesFromTheErp, cancellationToken))
+{
+    if (row.Outcome == ErpSyncOutcome.Failed)
+        Console.WriteLine($"{row.Item.Sku}: {row.Error!.Message}");
+}
+```
+
 ## Webhooks
 
 Verify a delivery before acting on it, with the raw body exactly as received:
