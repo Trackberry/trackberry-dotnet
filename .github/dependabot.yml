@@ -22,6 +22,12 @@ updates:
   groups:
     test:
       patterns: ["Microsoft.NET.Test.Sdk", "xunit*"]
+    nuget:
+      patterns:
+        - "*"
+      update-types:
+        - minor
+        - patch
   # The package targets net10.0. Microsoft.Net.Http.Headers ships one build per
   # .NET version (11.x targets only net11.0): move it with the target framework.
   ignore:
@@ -37,6 +43,10 @@ updates:
   open-pull-requests-limit: 1
 - package-ecosystem: github-actions
   directory: "/"
+  groups:
+    github-actions:
+      patterns:
+        - "*"
   schedule:
     interval: weekly
     day: monday
