@@ -103,8 +103,10 @@ The client retries on 429, 502, 503, 504, a connection failure, a timed-out try,
 A `GET` is always retried. A write is retried only when it carries an `Idempotency-Key`, which makes the retry safe: the API answers a repeat with the first answer instead of doing the write twice. So the client gives every write a random UUID key, the same one for all its retries, unless you pass your own:
 
 ```csharp
-// Your own key, for a write you retry yourself: one key per attempt to do the thing, never a key made of what it does.
-await trackberry.ShipmentNotes.AppendShipmentNoteAsync(id, request, idempotencyKey: Guid.NewGuid().ToString());
+// One key per OPERATION: made once, stored with the job, and reused on every retry of that
+// same operation, including after a restart. A new Guid on each try would make nothing safe.
+var noteKey = job.IdempotencyKey ??= Guid.NewGuid().ToString();
+await trackberry.ShipmentNotes.AppendShipmentNoteAsync(id, request, idempotencyKey: noteKey);
 ```
 
 Do not build a key from the request, such as `export-{id}-{figuresVersion}` for `RecordErpExportAsync`: Trackberry keeps the first answer to a key for 24 hours, errors included, so that key would keep replaying an `erp_not_ready` after an admin confirmed the shipment, and would replay an old success when the figures go from A to B and back to A. `RecordErpExportAsync` is safe to repeat as it is, and the client already gives each call its own key for its own retries.

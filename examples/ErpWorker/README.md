@@ -18,7 +18,7 @@ export TRACKBERRY_API_TOKEN=tb_...      # a sandbox token with the write scope
 dotnet run --project examples/ErpWorker -- --once
 ```
 
-`--once` runs both polls and exits (non-zero when a pass stopped on an outage or a rate limit). Without it the worker runs until Ctrl+C. `--state FILE` and `--erp FILE` choose the two files (`erp-worker-state.json` and `demo-erp.json` in the current directory by default). Delete both to start over.
+`--once` runs both polls and exits (exit code 1 when a pass was cut short by an outage or a rate limit, or a shipment failed and needs another look; shipments that are only waiting, and validation errors reported to Trackberry, are not failures). Without it the worker runs until Ctrl+C. `--state FILE` and `--erp FILE` choose the two files (`erp-worker-state.json` and `demo-erp.json` in the current directory by default). Delete both to start over.
 
 ## What to replace
 
@@ -37,23 +37,37 @@ Agree with the customer what an update does once goods are received: showing a p
 
 ## Try each case
 
-In a sandbox, [`SimulateShipmentEventAsync`](../../README.md#sandbox) (or the API reference's `simulate_shipment_event`) makes things happen to a shipment. Run `--once` after each.
+The sandbox starts with sample shipments whose references begin with `SBX-`. The list is newest first. What the first `--once` should do with each, going by the sandbox's seed (check it against your own sandbox: its data comes from your organization's set-up):
 
-| To see | Do |
+| Sample | In Trackberry | What the worker does |
+| --- | --- | --- |
+| `SBX-READY`, `SBX-USD` | `ready`, with a supplier that has an ERP code | Created in the demo ERP (`DEMO-0001`, `DEMO-0002`, ...) and exported |
+| `SBX-GROUPED`, `SBX-MIXED` | `ready`, no supplier | One `unknown_supplier` error reported for the whole shipment; nothing created. Trackberry shows it, and the shipment leaves the poll until a person fixes it |
+| `SBX-CHANGED`, `SBX-CORRECTED-PL` | `changed_since_export`, never imported by this worker | A warning is logged and nothing is created: the ERP has no record, and creating one could duplicate it |
+| `SBX-EXPORTED` | `exported` | Nothing in the work poll. The dates poll finds no record of it and leaves it alone |
+| `SBX-FAILED`, `SBX-NOT-READY` | `erp_failed`, `needs_review` | Not listed: the poll asks for `ready` and `changed_since_export`. A line with no article may keep a shipment in `needs_review`, so do not expect the demo to report `unknown_article` for a sample |
+
+Then run it again: nothing is imported twice. To go further, use the sandbox's simulations (`SimulateShipmentEventAsync`, or `simulate_shipment_event` in the API reference) on a shipment you imported, then run `--once`:
+
+| Simulate | Expect |
 | --- | --- |
-| A first import | Run it: `SBX-READY` is created as `DEMO-0001` and exported |
-| Nothing to do | Run it again |
-| A change after the import | Simulate `packing_list_correction` on the shipment you imported, then run it: the line is updated and the new figures version exported |
-| New dates | Simulate `eta_change`, `etd_change` or `port_change`, then run it: the dates poll updates the record and never calls `erp_export` |
-| A shipment the ERP does not have | `SBX-CHANGED` (or any `changed_since_export` shipment you did not import with this worker): a warning is logged and nothing is created, because a person decides whether the ERP has it under another name |
-| Validation errors | Empty the supplier's ERP code or a line's article in your own data, or read `SBX-FAILED`'s `import_errors` to see how Trackberry shows them. The unit tests cover this case offline |
-| A refused export (`erp_not_ready`), an outage, a bad token | Covered by the unit tests; a revoked token ends the program with exit code 1 and a clear message |
+| `eta_change`, `etd_change`, `port_change` | The dates poll updates the record's dates. It never calls `erp_export` |
+| `packing_list_correction` | A corrected packing list gives every line a new `packing_line_id`, so the worker removes the old lines, adds the new ones and exports the new figures version. Under explicit sign-off the export answers `erp_not_ready` until an admin confirms the change; the shipment stays in the worker's `waiting` list and is retried on every pass |
 
-The sandbox cases above follow the API reference and have not all been run against a live sandbox.
+To start over, reset the sandbox's sample data in Trackberry, then delete the state file and the demo ERP file together.
+
+An outage, a bad token, an ERP that throws and the other error cases are covered by [`ErpWorkerTests.cs`](../../tests/Trackberry.Tests/ErpWorkerTests.cs), offline. The sandbox rows above follow the seed and the API reference; they have not all been run against a live sandbox.
+
+## The state file and the demo ERP file
+
+`erp-worker-state.json` (the worker's place: cursors, what it has seen, what is waiting) and `demo-erp.json` (the demo ERP's records) are plain JSON; both are in `.gitignore`. A file that cannot be read stops the program with a message naming it. Deleting the state file is safe while the ERP keeps its records: they carry the shipment id, so the worker finds them again and imports nothing twice. Deleting the demo ERP file is not, for shipments already exported: the worker would then see `changed_since_export` shipments with no record and leave them for a person.
 
 ## Limits
 
 - One process at a time per state file: two workers would both import the same shipment.
+- Keep the machine's clock synchronized. The polls overlap by 5 minutes, so a clock more than 5 minutes fast can miss a change.
+- A shipment deleted or archived in Trackberry after it was imported is not noticed by the polls.
+- Under explicit sign-off the ERP gets a correction before an admin confirms it in Trackberry, because `Update` runs when the shipment is `changed_since_export`. Agree with the customer whether `Update` should wait, and what it does once goods are received (showing a person the changed quantities is usually safer than overwriting them).
 - It reads the `pallet_lines` view of the consignment. For the `grouped` view, read `ErpConsignmentGroup` rows in `DemoErp` and send a `group_id` in the errors.
-- The client retries 429, 502, 503, 504, timeouts and connection failures. It does not retry a 500: the worker ends the pass and tries again at the next one, with the cursor unchanged.
-- Tests: [`ErpWorkerTests.cs`](../../tests/Trackberry.Tests/ErpWorkerTests.cs) runs every case offline.
+- The client retries 429, 502, 503, 504, timeouts and connection failures. It does not retry a 500. A failure on one shipment is logged and the shipment is retried on the next pass; a rate limit, or three failures in a row, ends the pass and `--once` exits 1.
+- Stop it with Ctrl+C or `kill`: it ends between calls with exit code 0. A refused token exits 1.
