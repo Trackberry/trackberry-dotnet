@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Trackberry/Trackberry.csproj" />
+    <ProjectReference Include="../../examples/ErpWorker/ErpWorker.csproj" />
   </ItemGroup>
 
   <!-- The spec snapshot: the tests answer with its own examples. -->
