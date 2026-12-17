@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json.Nodes;
 using System.Web;
 using ErpWorkerExample;
@@ -20,11 +22,14 @@ public class ErpWorkerTests
         public HashSet<string> FailCreateFor { get; } = new();
         public bool FailMarkRecorded { get; set; }
         public bool FailFind { get; set; }
+        public bool CancelFind { get; set; }
+        public bool CancelCreate { get; set; }
 
-        public ErpRecord? Find(string shipmentId) => FailFind ? throw new IOException("disk is full") : inner.Find(shipmentId);
+        public ErpRecord? Find(string shipmentId) =>
+            CancelFind ? throw new TaskCanceledException("the ERP's own HttpClient timed out") : FailFind ? throw new IOException("disk is full") : inner.Find(shipmentId);
         public List<ErpError> Validate(Trackberry.Model.Shipment shipment, Trackberry.Model.ErpConsignment consignment) => inner.Validate(shipment, consignment);
         public ErpRecord Create(Trackberry.Model.Shipment shipment, Trackberry.Model.ErpConsignment consignment) =>
-            FailCreateFor.Contains(shipment.Id) ? throw new InvalidOperationException("the ERP is locked") : inner.Create(shipment, consignment);
+            CancelCreate ? throw new TaskCanceledException("the ERP timed out") : FailCreateFor.Contains(shipment.Id) ? throw new InvalidOperationException("the ERP is locked") : inner.Create(shipment, consignment);
         public ErpRecord Update(ErpRecord record, Trackberry.Model.Shipment shipment, Trackberry.Model.ErpConsignment consignment) => inner.Update(record, shipment, consignment);
         public bool UpdateDates(ErpRecord record, Trackberry.Model.Shipment shipment) => inner.UpdateDates(record, shipment);
         public void MarkRecorded(ErpRecord record)
@@ -62,10 +67,13 @@ public class ErpWorkerTests
         }
 
         /// <summary>A new process: the worker reads its state file again.</summary>
-        public void Restart() => Worker = new ErpWorker(_client, _flaky ? Flaky : Erp, _store, () => Now, Log.Add);
+        public void Restart() => Worker = new ErpWorker(_client, _flaky ? Flaky : Erp, _store, () => Tick?.Invoke() ?? Now, Log.Add);
 
         public Task<bool> Work() => Worker.WorkPollAsync();
         public Task<bool> Dates() => Worker.DatesPollAsync();
+
+        public Func<DateTimeOffset>? Tick { get; set; }
+        public StateStore Store => _store;
 
         public Rig Page(bool hasMore, params JsonNode[] shipments) => Add(Spec.Page("/shipments", shipments, hasMore));
         public Rig Answer(string json) => Add(json);
@@ -167,11 +175,11 @@ public class ErpWorkerTests
 
         rig.Restart();
         var before = rig.Fake.Requests.Count;
-        rig.Page(false, Shipment("shp_1", "2026-12-10T09:58:00Z")).Exported("shp_1");
+        rig.Page(false, Shipment("shp_1", "2026-12-10T09:58:00Z")).Answer(Single("shp_1", "2026-12-10T09:58:00Z", "ready")).Exported("shp_1");
         Assert.True(await rig.Work());
 
-        Assert.Equal(new[] { "GET /shipments", "POST /shipments/shp_1/erp_export" }, rig.Calls.Skip(before));
-        Assert.Equal("v1", (string?)Body(rig.Request(before + 1))["figures_version"]);
+        Assert.Equal(new[] { "GET /shipments", "GET /shipments/shp_1", "POST /shipments/shp_1/erp_export" }, rig.Calls.Skip(before));
+        Assert.Equal("v1", (string?)Body(rig.Request(before + 2))["figures_version"]);
         Assert.Equal("DEMO-0001", rig.Erp.Find("shp_1")!.ErpReference);
         Assert.True(rig.Erp.Find("shp_1")!.Recorded);
     }
@@ -188,7 +196,7 @@ public class ErpWorkerTests
         var before = rig.Fake.Requests.Count;
 
         rig.Restart();
-        rig.Page(false, Shipment("shp_1", "2026-12-10T09:59:00Z", "changed_since_export"));
+        rig.Page(false, Shipment("shp_1", "2026-12-10T09:59:00Z", "changed_since_export")).Answer(Single("shp_1", "2026-12-10T09:59:00Z", "changed_since_export"));
         if (answeredChanged)
             rig.Exported("shp_1", "changed_since_export");  // Recorded, but the figures moved meanwhile.
         else
@@ -196,9 +204,9 @@ public class ErpWorkerTests
         rig.Consigned("shp_1", "v2", "changed_since_export", Line("pln_1", 7)).Exported("shp_1");
         Assert.True(await rig.Work());
 
-        Assert.Equal(new[] { "GET /shipments", "POST /shipments/shp_1/erp_export", "GET /shipments/shp_1/erp_consignment", "POST /shipments/shp_1/erp_export" }, rig.Calls.Skip(before));
-        Assert.Equal("v1", (string?)Body(rig.Request(before + 1))["figures_version"]);
-        Assert.Equal("v2", (string?)Body(rig.Request(before + 3))["figures_version"]);
+        Assert.Equal(new[] { "GET /shipments", "GET /shipments/shp_1", "POST /shipments/shp_1/erp_export", "GET /shipments/shp_1/erp_consignment", "POST /shipments/shp_1/erp_export" }, rig.Calls.Skip(before));
+        Assert.Equal("v1", (string?)Body(rig.Request(before + 2))["figures_version"]);
+        Assert.Equal("v2", (string?)Body(rig.Request(before + 4))["figures_version"]);
         var record = rig.Erp.Find("shp_1")!;
         Assert.Equal(7, Assert.Single(record.Lines).BoxCount);
         Assert.True(record.Recorded);
@@ -275,7 +283,7 @@ public class ErpWorkerTests
     }
 
     [Fact]
-    public async Task A_refused_failure_report_holds_the_cursor_and_the_shipment_is_listed_again()
+    public async Task A_refused_failure_report_is_retried_from_waiting_and_the_pass_is_not_clean()
     {
         using var rig = new Rig();
         var consignment = Spec.ExampleNode(Consignment, "get");
@@ -340,7 +348,7 @@ public class ErpWorkerTests
     }
 
     [Fact]
-    public async Task A_5xx_mid_pass_ends_the_pass_and_the_next_one_does_not_redo_what_finished()
+    public async Task A_5xx_on_one_shipment_is_retried_and_the_next_pass_does_not_redo_what_finished()
     {
         using var rig = new Rig();
         rig.Page(false, Shipment("shp_1", "2026-12-10T09:58:00Z"), Shipment("shp_2", "2026-12-10T09:58:00Z"))
@@ -354,10 +362,11 @@ public class ErpWorkerTests
         rig.Now = rig.Now.AddMinutes(5);
         var before = rig.Fake.Requests.Count;
         rig.Page(false, Shipment("shp_1", "2026-12-10T09:58:00Z"), Shipment("shp_2", "2026-12-10T09:58:00Z"))
+            .Answer(Single("shp_2", "2026-12-10T09:58:00Z", "ready"))
             .Consigned("shp_2", "v1", "ready", Line("pln_1")).Exported("shp_2");
         Assert.True(await rig.Work());
 
-        Assert.Equal(new[] { "GET /shipments", "GET /shipments/shp_2/erp_consignment", "POST /shipments/shp_2/erp_export" }, rig.Calls.Skip(before));
+        Assert.Equal(new[] { "GET /shipments", "GET /shipments/shp_2", "GET /shipments/shp_2/erp_consignment", "POST /shipments/shp_2/erp_export" }, rig.Calls.Skip(before));
         Assert.NotNull(rig.Worker.State.WorkCursor);
     }
 
@@ -367,9 +376,9 @@ public class ErpWorkerTests
             .Refused(HttpStatusCode.BadRequest, "erp_not_ready");
         Assert.True(await rig.Work());
 
-        // An admin confirms the shipment: it is listed again with a new updated_at.
+        // An admin confirms the shipment. It is in waiting, so it is read by id whatever the list says.
         rig.Now = rig.Now.AddMinutes(5);
-        rig.Page(false, Shipment("shp_1", "2026-12-10T10:03:00Z")).Exported("shp_1");
+        rig.Page(false, Shipment("shp_1", "2026-12-10T10:03:00Z")).Answer(Single("shp_1", "2026-12-10T10:03:00Z", "ready")).Exported("shp_1");
         Assert.True(await rig.Work());
     }
 
@@ -388,10 +397,10 @@ public class ErpWorkerTests
 
         rig.Now = rig.Now.AddMinutes(5);
         var before = rig.Fake.Requests.Count;
-        rig.Page(false, Shipment("shp_1", "2026-12-10T10:03:00Z")).Exported("shp_1");
+        rig.Page(false, Shipment("shp_1", "2026-12-10T10:03:00Z")).Answer(Single("shp_1", "2026-12-10T10:03:00Z", "ready")).Exported("shp_1");
         Assert.True(await rig.Work());
 
-        Assert.Equal(new[] { "GET /shipments", "POST /shipments/shp_1/erp_export" }, rig.Calls.Skip(before));
+        Assert.Equal(new[] { "GET /shipments", "GET /shipments/shp_1", "POST /shipments/shp_1/erp_export" }, rig.Calls.Skip(before));
         Assert.True(rig.Erp.Find("shp_1")!.Recorded);
     }
 
@@ -647,7 +656,7 @@ public class ErpWorkerTests
         Assert.True(await rig.Work());
 
         Assert.Equal(9, Assert.Single(rig.Erp.Find("shp_1")!.Lines).BoxCount);
-        Assert.Empty(rig.Worker.State.Waiting);
+        Assert.True(rig.Worker.State.Waiting.Count == 0, string.Join("\n", rig.Log));
     }
 
     [Fact]
@@ -731,5 +740,310 @@ public class ErpWorkerTests
         rig.Fake.Error(HttpStatusCode.InternalServerError, "api_error", "internal_error");
         Assert.False(await rig.Dates());
         Assert.Equal(cursor, rig.Worker.State.DatesCursor);
+    }
+
+    private static string Ts(int minute) => $"2026-12-10T09:{minute:D2}:00Z";
+
+    private static JsonNode Archived(string id)
+    {
+        var shipment = Shipment(id, Ts(58));
+        shipment["archived"] = true;
+        return shipment;
+    }
+
+    private static void Seed(Rig rig, params string[] waiting)
+    {
+        var state = rig.Store.Load();
+        state.Waiting.AddRange(waiting);
+        rig.Store.Save(state);
+        rig.Restart();
+    }
+
+    [Fact]
+    public async Task A_shipment_that_always_answers_500_never_holds_the_cursor_over_five_passes()
+    {
+        using var rig = new Rig();
+        for (var pass = 1; pass <= 5; pass++)
+        {
+            rig.Page(false, Shipment("shp_1", Ts(58)));
+            if (pass > 1)
+                rig.Answer(Single("shp_1", Ts(58), "ready"));  // In waiting: read by id.
+            rig.Refused(HttpStatusCode.InternalServerError, "internal_error", "api_error");
+
+            Assert.False(await rig.Work());
+
+            Assert.Equal(rig.Now, rig.Worker.State.WorkCursor);
+            rig.Now = rig.Now.AddMinutes(5);
+        }
+    }
+
+    [Fact]
+    public async Task A_healthy_shipment_behind_a_bad_one_in_waiting_is_imported_on_the_next_pass()
+    {
+        using var rig = new Rig();
+        rig.Page(false, Shipment("shp_1", Ts(58)), Shipment("shp_2", Ts(58)))
+            .Refused(HttpStatusCode.InternalServerError, "internal_error", "api_error")
+            .Refused(HttpStatusCode.ServiceUnavailable, "unavailable", "api_error");
+        Assert.False(await rig.Work());
+        Assert.Equal(new[] { "shp_1", "shp_2" }, rig.Worker.State.Waiting);
+
+        rig.Restart();
+        rig.Page(false).Answer(Single("shp_1", Ts(58), "ready")).Refused(HttpStatusCode.InternalServerError, "internal_error", "api_error")
+            .Answer(Single("shp_2", Ts(58), "ready")).Consigned("shp_2", "v1", "ready", Line("pln_1")).Exported("shp_2");
+        Assert.False(await rig.Work());
+
+        Assert.True(rig.Erp.Find("shp_2")!.Recorded);
+        Assert.Equal(new[] { "shp_1" }, rig.Worker.State.Waiting);
+    }
+
+    [Fact]
+    public async Task Three_bad_shipments_at_the_head_of_waiting_do_not_hide_the_healthy_one_after_a_reload()
+    {
+        using var rig = new Rig();
+        Seed(rig, "shp_1", "shp_2", "shp_3", "shp_4");
+        rig.Page(false);
+        foreach (var id in new[] { "shp_1", "shp_2", "shp_3" })
+            rig.Answer(Single(id, Ts(58), "ready")).Refused(HttpStatusCode.InternalServerError, "internal_error", "api_error");
+        Assert.False(await rig.Work());
+        // The third failure ended the pass, but the order was saved first: the bad ones went to the end.
+        rig.Restart();
+        Assert.Equal(new[] { "shp_4", "shp_1", "shp_2", "shp_3" }, rig.Worker.State.Waiting);
+
+        rig.Page(false).Answer(Single("shp_4", Ts(58), "ready")).Consigned("shp_4", "v1", "ready", Line("pln_1")).Exported("shp_4");
+        foreach (var id in new[] { "shp_1", "shp_2", "shp_3" })
+            rig.Answer(Single(id, Ts(58), "ready")).Refused(HttpStatusCode.InternalServerError, "internal_error", "api_error");
+        Assert.False(await rig.Work());
+
+        Assert.True(rig.Erp.Find("shp_4")!.Recorded);
+    }
+
+    [Fact]
+    public async Task Three_bad_shipments_in_a_first_list_do_not_hide_the_fourth_on_the_next_pass()
+    {
+        using var rig = new Rig();
+        rig.Page(false, Shipment("shp_1", Ts(58)), Shipment("shp_2", Ts(58)), Shipment("shp_3", Ts(58)), Shipment("shp_4", Ts(58)));
+        for (var i = 0; i < 3; i++)
+            rig.Refused(HttpStatusCode.InternalServerError, "internal_error", "api_error");
+        Assert.False(await rig.Work());
+        Assert.Equal(new[] { "shp_1", "shp_2", "shp_3" }, rig.Worker.State.Waiting);
+
+        rig.Restart();
+        // The bad three are in waiting, so the list phase skips them and reaches the fourth.
+        rig.Page(false, Shipment("shp_1", Ts(58)), Shipment("shp_2", Ts(58)), Shipment("shp_3", Ts(58)), Shipment("shp_4", Ts(58)))
+            .Consigned("shp_4", "v1", "ready", Line("pln_1")).Exported("shp_4");
+        foreach (var id in new[] { "shp_1", "shp_2", "shp_3" })
+            rig.Answer(Single(id, Ts(58), "ready")).Refused(HttpStatusCode.InternalServerError, "internal_error", "api_error");
+        Assert.False(await rig.Work());
+
+        Assert.True(rig.Erp.Find("shp_4")!.Recorded);
+    }
+
+    [Fact]
+    public async Task What_was_done_before_a_rate_limit_is_saved_and_not_read_again_after_a_reload()
+    {
+        using var rig = new Rig();
+        rig.Page(false, Shipment("shp_1", Ts(58)), Shipment("shp_2", Ts(58)))
+            .Consigned("shp_1", "v1", "ready", Line("pln_1")).Exported("shp_1")
+            .Refused(HttpStatusCode.TooManyRequests, "rate_limited", "rate_limit_error");
+        Assert.False(await rig.Work());
+
+        rig.Restart();  // From disk: only what was saved after each shipment survives.
+        Assert.Contains("shp_1", rig.Worker.State.Seen.Keys);
+        var before = rig.Fake.Requests.Count;
+        rig.Page(false, Shipment("shp_1", Ts(58)), Shipment("shp_2", Ts(58))).Consigned("shp_2", "v1", "ready", Line("pln_1")).Exported("shp_2");
+        Assert.True(await rig.Work());
+
+        Assert.Equal(new[] { "GET /shipments", "GET /shipments/shp_2/erp_consignment", "POST /shipments/shp_2/erp_export" }, rig.Calls.Skip(before));
+    }
+
+    [Fact]
+    public async Task A_waiting_shipment_archived_meanwhile_is_not_exported_and_the_record_is_flagged()
+    {
+        using var rig = new Rig();
+        rig.Page(false, Shipment("shp_1", Ts(58))).Consigned("shp_1", "v1", "ready", Line("pln_1")).Refused(HttpStatusCode.BadRequest, "erp_not_ready");
+        await rig.Work();
+
+        rig.Now = rig.Now.AddMinutes(10);
+        var before = rig.Fake.Requests.Count;
+        rig.Page(false).Answer(Archived("shp_1").ToJsonString());
+        Assert.True(await rig.Work());
+
+        Assert.Equal(new[] { "GET /shipments", "GET /shipments/shp_1" }, rig.Calls.Skip(before));
+        Assert.Empty(rig.Worker.State.Waiting);
+        Assert.False(rig.Erp.Find("shp_1")!.Recorded);
+        Assert.Contains(rig.Log, line => line.Contains("archived") && line.Contains("DEMO-0001") && line.Contains("someone should look"));
+    }
+
+    [Fact]
+    public async Task A_waiting_shipment_archived_meanwhile_with_no_record_is_dropped()
+    {
+        using var rig = new Rig();
+        rig.Page(false, Shipment("shp_1", Ts(58))).Refused(HttpStatusCode.InternalServerError, "internal_error", "api_error");
+        await rig.Work();
+
+        rig.Page(false).Answer(Archived("shp_1").ToJsonString());
+        Assert.True(await rig.Work());
+
+        Assert.Empty(rig.Worker.State.Waiting);
+        Assert.Null(rig.Erp.Find("shp_1"));
+        Assert.Contains(rig.Log, line => line.Contains("archived"));
+    }
+
+    [Fact]
+    public async Task A_waiting_shipment_exported_with_no_erp_record_gets_a_check_by_hand_warning()
+    {
+        using var rig = new Rig();
+        rig.Page(false, Shipment("shp_1", Ts(58))).Refused(HttpStatusCode.InternalServerError, "internal_error", "api_error");
+        await rig.Work();
+
+        rig.Page(false).Answer(Single("shp_1", Ts(58), "exported")).Consigned("shp_1", "v1", "exported", Line("pln_1"));
+        Assert.True(await rig.Work());
+
+        Assert.Empty(rig.Worker.State.Waiting);
+        Assert.Contains(rig.Log, line => line.Contains("Check by hand"));
+        Assert.DoesNotContain(rig.Calls, call => call.EndsWith("/erp_export"));
+    }
+
+    [Fact]
+    public async Task The_cursors_are_the_time_before_the_pass_even_when_the_clock_moves_during_it()
+    {
+        using var rig = new Rig();
+        var start = rig.Now;
+        rig.Tick = () => start.AddMinutes(rig.Fake.Requests.Count);  // A minute per request.
+        rig.Restart();
+        rig.Page(false, Shipment("shp_1", Ts(58))).Consigned("shp_1", "v1", "ready", Line("pln_1")).Exported("shp_1");
+
+        Assert.True(await rig.Work());
+
+        Assert.Equal(start, rig.Worker.State.WorkCursor);
+        Assert.Equal(start, rig.Worker.State.DatesCursor);  // Set before the first work poll's first request.
+
+        var requests = rig.Fake.Requests.Count;
+        rig.Page(false);
+        Assert.True(await rig.Dates());
+        Assert.Equal(start.AddMinutes(requests), rig.Worker.State.DatesCursor);
+    }
+
+    [Fact]
+    public async Task An_erp_timeout_is_the_erps_failure_in_both_polls_not_a_requested_stop()
+    {
+        using var rig = new Rig(flaky: true);
+        rig.Flaky.CancelCreate = true;
+        rig.Page(false, Shipment("shp_1", Ts(58))).Consigned("shp_1", "v1", "ready", Line("pln_1"));
+        Assert.False(await rig.Work());  // Not thrown as a cancellation.
+        Assert.Contains(rig.Log, line => line.StartsWith("shp_1:") && line.Contains("the ERP failed"));
+        Assert.Contains("shp_1", rig.Worker.State.Waiting);
+
+        rig.Flaky.CancelCreate = false;
+        rig.Flaky.CancelFind = true;
+        var cursor = rig.Worker.State.DatesCursor;
+        rig.Now = rig.Now.AddMinutes(30);
+        rig.Page(false, Exported(Ts(59), "2026-12-22T08:00:00Z"));
+        Assert.False(await rig.Dates());
+        Assert.Equal(cursor, rig.Worker.State.DatesCursor);
+
+        // The same inside the handling of a 404: the ERP lookup fails, the shipment is retried.
+        rig.Page(false).Refused(HttpStatusCode.NotFound, "resource_missing", "not_found_error");
+        Assert.False(await rig.Work());
+        Assert.Contains("shp_1", rig.Worker.State.Waiting);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("null")]
+    [InlineData("{\"work_cursor\":\"yesterday\",\"seen\":{},\"waiting\":[]}")]
+    [InlineData("{\"seen\":null,\"waiting\":[]}")]
+    [InlineData("{ \"seen\": ")]
+    public void An_unreadable_state_or_erp_file_gives_a_message_naming_the_file(string contents)
+    {
+        var dir = Directory.CreateTempSubdirectory("erp-worker-").FullName;
+        try
+        {
+            var state = Path.Combine(dir, "state.json");
+            File.WriteAllText(state, contents);
+            Assert.Contains(state, Assert.Throws<InvalidDataException>(() => new StateStore(state).Load()).Message);
+
+            var erp = Path.Combine(dir, "erp.json");
+            File.WriteAllText(erp, contents);
+            Assert.Contains(erp, Assert.Throws<InvalidDataException>(() => new DemoErp(erp).Find("shp_1")).Message);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // The program itself, as a child process against a tiny local server.
+    private static async Task<(int Exit, string Err, List<string> Paths)> RunProgram(bool sandbox, HttpStatusCode list)
+    {
+        var tcp = new TcpListener(IPAddress.Loopback, 0);
+        tcp.Start();
+        var port = ((IPEndPoint)tcp.LocalEndpoint).Port;
+        tcp.Stop();
+        using var server = new HttpListener();
+        server.Prefixes.Add($"http://127.0.0.1:{port}/");
+        server.Start();
+        var paths = new List<string>();
+        var organization = Spec.ExampleNode("/organization", "get");
+        organization["sandbox"] = sandbox;
+        var serving = Task.Run(async () =>
+        {
+            while (true)
+            {
+                HttpListenerContext context;
+                try { context = await server.GetContextAsync(); }
+                catch { return; }
+                var path = context.Request.Url!.AbsolutePath;
+                lock (paths) paths.Add(path);
+                var isList = path.EndsWith("/shipments");
+                context.Response.StatusCode = isList ? (int)list : 200;
+                context.Response.ContentType = "application/json";
+                var body = isList && list != HttpStatusCode.OK ? Errors.Body("api_error", "internal_error", "boom")
+                    : isList ? "{\"object\":\"list\",\"data\":[],\"has_more\":false}" : organization.ToJsonString();
+                await context.Response.OutputStream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(body));
+                context.Response.Close();
+            }
+        });
+
+        var dir = Directory.CreateTempSubdirectory("erp-worker-").FullName;
+        try
+        {
+            var start = new ProcessStartInfo("dotnet") { RedirectStandardError = true, RedirectStandardOutput = true };
+            start.ArgumentList.Add(typeof(ErpWorkerExample.ErpWorker).Assembly.Location);
+            foreach (var argument in new[] { "--once", "--state", Path.Combine(dir, "s.json"), "--erp", Path.Combine(dir, "e.json") })
+                start.ArgumentList.Add(argument);
+            start.Environment["TRACKBERRY_API_TOKEN"] = Clients.Token;
+            start.Environment["TRACKBERRY_BASE_URL"] = $"http://127.0.0.1:{port}/api/v1";
+            using var process = Process.Start(start)!;
+            var error = process.StandardError.ReadToEndAsync();
+            _ = process.StandardOutput.ReadToEndAsync();
+            if (!process.WaitForExit(90_000))
+            {
+                process.Kill(entireProcessTree: true);
+                throw new TimeoutException("the program did not exit");
+            }
+            var text = await error;
+            lock (paths) return (process.ExitCode, text, paths.ToList());
+        }
+        finally
+        {
+            server.Stop();
+            await serving;
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task The_program_refuses_a_live_organization_before_listing_anything()
+    {
+        var (exit, error, paths) = await RunProgram(sandbox: false, HttpStatusCode.OK);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("live organization", error);
+        Assert.DoesNotContain(paths, path => path.EndsWith("/shipments"));
+    }
+
+    [Fact]
+    public async Task The_program_exits_0_on_a_clean_once_pass_and_1_when_the_pass_was_cut_short()
+    {
+        Assert.Equal(0, (await RunProgram(sandbox: true, HttpStatusCode.OK)).Exit);
+        Assert.Equal(1, (await RunProgram(sandbox: true, HttpStatusCode.InternalServerError)).Exit);
     }
 }
