@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ErpWorkerExample;
 
@@ -12,16 +13,18 @@ public sealed class WorkerState
     public DateTimeOffset? DatesCursor { get; set; }
 
     /// <summary>Shipment id to the <c>updated_at</c> last processed. A shipment is skipped only when both match.</summary>
+    [JsonRequired]
     public Dictionary<string, DateTimeOffset> Seen { get; set; } = new();
 
-    /// <summary>Shipments started and not finished (see <c>ErpWorker</c>): read by id on every pass, whatever the list says.</summary>
-    public HashSet<string> Waiting { get; set; } = new();
+    /// <summary>Shipments started and not finished (see <c>ErpWorker</c>), in order: read by id on every pass, whatever the list says.</summary>
+    [JsonRequired]
+    public List<string> Waiting { get; set; } = new();
 }
 
 /// <summary>The state in a JSON file.</summary>
 public sealed class StateStore
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, RespectNullableAnnotations = true };
 
     private readonly string _path;
 
@@ -31,7 +34,7 @@ public sealed class StateStore
     {
         if (!File.Exists(_path))
             return new WorkerState();
-        try { return JsonSerializer.Deserialize<WorkerState>(File.ReadAllText(_path), Json) ?? new WorkerState(); }
+        try { return JsonSerializer.Deserialize<WorkerState>(File.ReadAllText(_path), Json) ?? throw new JsonException("it holds null"); }
         catch (JsonException e) { throw new InvalidDataException($"The state file {_path} is not readable: {e.Message}", e); }
     }
 

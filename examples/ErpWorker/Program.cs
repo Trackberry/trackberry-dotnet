@@ -62,9 +62,11 @@ while (true)
         }
         verified = true;
 
+        stop.Token.ThrowIfCancellationRequested();  // A stop asked for before the first pass, or between the polls, ends it here.
         clean = await worker.WorkPollAsync(stop.Token);
         if (DateTimeOffset.UtcNow - lastDates >= datesEvery)
         {
+            stop.Token.ThrowIfCancellationRequested();
             clean &= await worker.DatesPollAsync(stop.Token);
             lastDates = DateTimeOffset.UtcNow;
         }

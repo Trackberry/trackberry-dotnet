@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Trackberry.Model;
 
 namespace ErpWorkerExample;
@@ -9,7 +10,7 @@ namespace ErpWorkerExample;
 /// </summary>
 public sealed class DemoErp : IErp
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, RespectNullableAnnotations = true };
 
     private readonly string _path;
 
@@ -17,7 +18,9 @@ public sealed class DemoErp : IErp
 
     private sealed class Book
     {
+        [JsonRequired]
         public int Last { get; set; }
+        [JsonRequired]
         public Dictionary<string, ErpRecord> Records { get; set; } = new();
     }
 
@@ -27,12 +30,12 @@ public sealed class DemoErp : IErp
     {
         var errors = new List<ErpError>();
 
+        // The supplier is read from the consignment: the figures version covers its code, and the listed shipment can be minutes old.
         // An error about the whole shipment has no packing line.
         if (string.IsNullOrWhiteSpace(consignment.Supplier?.ErpCode))
             errors.Add(new ErpError(ReportErpImportFailedRequestErrorsInner.CodeEnum.UnknownSupplier,
                 $"The supplier {consignment.Supplier?.Name ?? "(none)"} has no code in the ERP"));
 
-        // The supplier is read from the consignment: the figures version covers its code, and the listed shipment can be minutes old.
         foreach (var line in Lines(consignment).Where(line => string.IsNullOrWhiteSpace(line.ArticleCode)))
             // Send both codes exactly as read (null stays null): with them, Trackberry clears the error
             // once its catalogue gives the line other codes.
@@ -126,7 +129,7 @@ public sealed class DemoErp : IErp
     {
         if (!File.Exists(_path))
             return new Book();
-        try { return JsonSerializer.Deserialize<Book>(File.ReadAllText(_path)) ?? new Book(); }
+        try { return JsonSerializer.Deserialize<Book>(File.ReadAllText(_path), Json) ?? throw new JsonException("it holds null"); }
         catch (JsonException e) { throw new InvalidDataException($"The demo ERP file {_path} is not readable: {e.Message}", e); }
     }
 

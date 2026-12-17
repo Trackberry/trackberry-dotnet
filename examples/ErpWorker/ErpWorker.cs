@@ -10,7 +10,7 @@ public enum Outcome
 {
     /// <summary>Handled: do not look at this version of the shipment again.</summary>
     Done,
-    /// <summary>Not ready yet. It comes back with a new updated_at, so it does not hold the cursor.</summary>
+    /// <summary>Not ready yet, or corrected while importing. Kept in State.Waiting and read by id again next pass; not a failure.</summary>
     Waiting,
     /// <summary>Failed for now. Kept in State.Waiting and read by id again next pass; the pass is not clean.</summary>
     Retry,
@@ -74,7 +74,7 @@ public sealed class ErpWorker
             if (_state.DatesCursor is null)
             {
                 _state.DatesCursor = startedAt;
-                _store.Save(_state);
+                Save();
             }
 
             if (!await VisitListedAsync(pass, cancellationToken) || !await VisitWaitingAsync(pass, cancellationToken))
@@ -88,7 +88,7 @@ public sealed class ErpWorker
             var oldest = startedAt - Overlap;
             foreach (var id in _state.Seen.Where(entry => entry.Value < oldest).Select(entry => entry.Key).ToList())
                 _state.Seen.Remove(id);
-            _store.Save(_state);
+            Save();
             return !pass.Retried;
         }
         catch (Exception e) when (!MustStop(e, cancellationToken))
@@ -103,9 +103,13 @@ public sealed class ErpWorker
     {
         await foreach (var shipment in ListAsync(new List<string> { "ready", "changed_since_export" }, _state.WorkCursor, cancellationToken))
         {
+            // One already in State.Waiting is left to the waiting phase, which reads it by id: a few bad
+            // shipments at the head of the list must not hide the older ones behind them, pass after pass.
+            if (_state.Waiting.Contains(shipment.Id))
+                continue;
             // Skip only when this very version was done. By id alone, a shipment that
             // changed since would never be imported again.
-            if (_state.Seen.TryGetValue(shipment.Id, out var seen) && seen == shipment.UpdatedAt && !_state.Waiting.Contains(shipment.Id))
+            if (_state.Seen.TryGetValue(shipment.Id, out var seen) && seen == shipment.UpdatedAt)
                 continue;
             pass.Visited.Add(shipment.Id);
             if (!await VisitAsync(shipment.Id, shipment, pass, cancellationToken))
@@ -117,7 +121,8 @@ public sealed class ErpWorker
     // The server does not always move updated_at when a shipment gets ready again (an admin confirms
     // corrected figures of a shipment that stays changed_since_export; a blocking check clears), so
     // "it comes back in the list" is not enough. Every shipment we started on and did not finish is
-    // in State.Waiting and is read by id on every pass.
+    // in State.Waiting, in order, and is read by id on every pass. One that fails again goes to the
+    // end, so the healthy ones are reached within a pass or two.
     private async Task<bool> VisitWaitingAsync(Pass pass, CancellationToken cancellationToken)
     {
         foreach (var id in _state.Waiting.Where(id => !pass.Visited.Contains(id)).ToList())
@@ -128,12 +133,13 @@ public sealed class ErpWorker
 
     /// <summary>
     /// One shipment, whatever happens to it. Returns false when the pass must end: the rate limit
-    /// outlived the client's retries, or the API looks down (3 in a row). A bad token and
-    /// cancellation throw; every other failure is this shipment's and becomes Retry.
+    /// outlived the client's retries, or the API looks down (3 in a row). A bad token, cancellation
+    /// and a state file that cannot be written throw; every other failure is this shipment's and becomes Retry.
     /// </summary>
     private async Task<bool> VisitAsync(string id, Shipment? listed, Pass pass, CancellationToken cancellationToken)
     {
         var updatedAt = listed?.UpdatedAt;
+        var endPass = false;
         try
         {
             var shipment = listed ?? (await _trackberry.Shipments.GetShipmentAsync(id, cancellationToken: cancellationToken)).Ok()!;
@@ -141,15 +147,22 @@ public sealed class ErpWorker
             Apply(id, updatedAt, await ProcessAsync(shipment, cancellationToken), pass);
             pass.ApiDownInARow = 0;
         }
-        catch (Exception e) when (MustStop(e, cancellationToken))
+        catch (Exception e) when (MustStop(e, cancellationToken) || e is StateFailure)
         {
             throw;
         }
         catch (NotFoundException e) when (e.Code == "resource_missing")
         {
             // Deleted or merged. Never delete the ERP's record for it: a person decides.
-            _log($"{id}: gone from Trackberry ({Describe(e)}).{AboutRecord(id)}");
-            Apply(id, updatedAt, Outcome.Done, pass);
+            try
+            {
+                _log($"{id}: gone from Trackberry ({Describe(e)}).{AboutRecord(id)}");
+                Apply(id, updatedAt, Outcome.Done, pass);
+            }
+            catch (ErpFailure f)
+            {
+                endPass = Failed(id, updatedAt, f, pass);
+            }
         }
         catch (RateLimitException e)
         {
@@ -160,16 +173,27 @@ public sealed class ErpWorker
         {
             // Trackberry's answer or the ERP failed for this shipment only: log it, look again next pass, go on.
             // A 4xx that is not the token (400 invalid_packing_line, already_exported, a proxy's 404) lands here too.
-            _log($"{id}: {(e is ErpFailure ? "the ERP failed" : "Trackberry")}: {Describe(e)}");
-            Apply(id, updatedAt, Outcome.Retry, pass);
-            pass.ApiDownInARow = IsApiDown(e) ? pass.ApiDownInARow + 1 : 0;
-            if (pass.ApiDownInARow >= 3)
-            {
-                _log("The API looks down (3 shipments in a row). Ending this pass.");
-                return false;
-            }
+            endPass = Failed(id, updatedAt, e, pass);
         }
-        _store.Save(_state);  // After each shipment: a crash loses little.
+        Save();  // After each shipment, and before the pass is cut short: a crash loses little.
+        return !endPass;
+    }
+
+    // This shipment failed: log whose fault it was, queue it for the next pass, say whether the pass should end.
+    private bool Failed(string id, DateTimeOffset? updatedAt, Exception e, Pass pass)
+    {
+        var who = e switch
+        {
+            ErpFailure => "the ERP failed",
+            TrackberryException or HttpRequestException or TimeoutException or System.Text.Json.JsonException => "Trackberry",
+            _ => "unexpected error",
+        };
+        _log($"{id}: {who}: {Describe(e)}");
+        Apply(id, updatedAt, Outcome.Retry, pass);
+        pass.ApiDownInARow = IsApiDown(e) ? pass.ApiDownInARow + 1 : 0;
+        if (pass.ApiDownInARow < 3)
+            return false;
+        _log("The API looks down (3 shipments in a row). Ending this pass.");
         return true;
     }
 
@@ -177,14 +201,25 @@ public sealed class ErpWorker
     {
         if (outcome == Outcome.Done)
         {
-            _state.Waiting.Remove(id);
+            _state.Waiting.RemoveAll(waiting => waiting == id);
             if (updatedAt is { } at)
                 _state.Seen[id] = at;
             return;
         }
         // Waiting and Retry are both looked at again by id on every pass, so neither needs the list to bring it back.
-        _state.Waiting.Add(id);
+        // Retry goes to the end of the line.
+        if (outcome == Outcome.Retry)
+            _state.Waiting.Remove(id);
+        if (!_state.Waiting.Contains(id))
+            _state.Waiting.Add(id);
         pass.Retried |= outcome == Outcome.Retry;
+    }
+
+    // The worker's own file: a disk error here is not Trackberry's or the ERP's failure.
+    private void Save()
+    {
+        try { _store.Save(_state); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new StateFailure(e); }
     }
 
     /// <summary>One pass of the dates poll. Returns false when it was cut short or the ERP failed on a shipment.</summary>
@@ -213,7 +248,7 @@ public sealed class ErpWorker
             if (!failed)
             {
                 _state.DatesCursor = startedAt;
-                _store.Save(_state);
+                Save();
             }
             return !failed;
         }
@@ -240,6 +275,14 @@ public sealed class ErpWorker
 
     private async Task<Outcome> ProcessAsync(Shipment shipment, CancellationToken cancellationToken)
     {
+        if (shipment.Archived)
+        {
+            // Lists leave archived shipments out, but a read by id (from State.Waiting) returns them.
+            // Do not import, update or export one: a person decides what the ERP does with it.
+            _log($"{shipment.Id}: archived in Trackberry. Not imported.{AboutRecord(shipment.Id)}");
+            return Outcome.Done;
+        }
+
         var record = _erp.Find(shipment.Id);
         if (record is { Recorded: false })
         {
@@ -255,7 +298,12 @@ public sealed class ErpWorker
 
         var consignment = (await _trackberry.Shipments.GetErpConsignmentAsync(shipment.Id, grouping: "pallet_lines", cancellationToken: cancellationToken)).Ok()!;
         if (consignment.ReviewStatus is not ("ready" or "changed_since_export"))
-            return Outcome.Done;  // It moved on since the list: a status change moves updated_at, so it comes back if it matters.
+        {
+            // It moved on since the list: a status change moves updated_at, so it comes back if it matters.
+            if (consignment.ReviewStatus == "exported" && record is null)
+                _log($"{shipment.Id}: Trackberry says it was exported, but the ERP has no record of it. Check by hand.");
+            return Outcome.Done;
+        }
 
         if (record is null && consignment.ReviewStatus == "changed_since_export")
         {
@@ -279,8 +327,9 @@ public sealed class ErpWorker
 
         // From here the ERP changes. Remember the shipment first: whatever stops us before Done (a crash,
         // an ERP error, Trackberry refusing) finds it again by id.
-        _state.Waiting.Add(shipment.Id);
-        _store.Save(_state);
+        if (!_state.Waiting.Contains(shipment.Id))
+            _state.Waiting.Add(shipment.Id);
+        Save();
         record = record is null ? _erp.Create(shipment, consignment) : _erp.Update(record, shipment, consignment);
         switch (await ExportAsync(record, cancellationToken))
         {
@@ -336,11 +385,9 @@ public sealed class ErpWorker
             : new(error.Code, message, error.PackingLineId);
     }
 
-    private string AboutRecord(string id)
-    {
-        try { return _erp.Find(id) is { } record ? $" The ERP still has {record.ErpReference}: someone should look at it." : ""; }
-        catch (ErpFailure) { return ""; }
-    }
+    // A failing ERP lookup here is the ERP failing for this shipment: the caller retries it.
+    private string AboutRecord(string id) =>
+        _erp.Find(id) is { } record ? $" The ERP still has {record.ErpReference}: someone should look at it." : "";
 
     // A bad token cannot be fixed by retrying, and cancellation is the caller stopping us.
     private static bool MustStop(Exception e, CancellationToken cancellationToken) =>
@@ -355,6 +402,7 @@ public sealed class ErpWorker
     {
         TrackberryException t => $"{(int)t.StatusCode} {t.Code} {t.Message} (param {t.Param ?? "-"}, request {t.RequestId ?? "-"})",
         ErpFailure f => $"{f.InnerException!.GetType().Name}: {f.InnerException.Message}",
+        StateFailure s => $"the state file could not be written: {s.InnerException!.Message}",
         HttpRequestException or TimeoutException => $"network: {e.Message}",
         _ => $"{e.GetType().Name}: {e.Message}",
     };
