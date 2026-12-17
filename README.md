@@ -45,7 +45,7 @@ await foreach (var shipment in trackberry.ListAllAsync((after, ct) => trackberry
 
 The client has one property per section of the API reference: `Shipments`, `ShipmentActions`, `Documents`, `Companies`, `AlertsAndChecks`, `FreeTime`, `PackingLines`, `Webhooks` and so on. Each method returns the generated response; read the object with `.Ok()` (or `.Created()` for an answer that is a 201). Optional arguments are named and can be left out. Create one `TrackberryClient` and reuse it: it is thread-safe.
 
-[`examples/ErpPolling`](examples/ErpPolling/Program.cs) is the loop above as a program.
+[`examples/ErpPolling`](examples/ErpPolling/Program.cs) is the loop above as a program. [`examples/ErpWorker`](examples/ErpWorker/README.md) is the same loop done properly: a worker that keeps its place between runs, handles every case (changes after the import, validation errors, shipments not ready yet, outages) and keeps dates up to date, ready to copy and run against a sandbox.
 
 ### Options
 
@@ -103,10 +103,13 @@ The client retries on 429, 502, 503, 504, a connection failure, a timed-out try,
 A `GET` is always retried. A write is retried only when it carries an `Idempotency-Key`, which makes the retry safe: the API answers a repeat with the first answer instead of doing the write twice. So the client gives every write a random UUID key, the same one for all its retries, unless you pass your own:
 
 ```csharp
-// Your own key: the same import retried tomorrow is still recorded once.
-await trackberry.ShipmentActions.RecordErpExportAsync(id, new RecordErpExportRequest(figuresVersion),
-    idempotencyKey: $"export-{id}-{figuresVersion}");
+// One key per OPERATION: made once, stored with the job, and reused on every retry of that
+// same operation, including after a restart. A new Guid on each try would make nothing safe.
+var noteKey = job.IdempotencyKey ??= Guid.NewGuid().ToString();
+await trackberry.ShipmentNotes.AppendShipmentNoteAsync(id, request, idempotencyKey: noteKey);
 ```
+
+Do not build a key from the request, such as `export-{id}-{figuresVersion}` for `RecordErpExportAsync`: Trackberry keeps the first answer to a key for 24 hours, errors included, so that key would keep replaying an `erp_not_ready` after an admin confirmed the shipment, and would replay an old success when the figures go from A to B and back to A. `RecordErpExportAsync` is safe to repeat as it is, and the client already gives each call its own key for its own retries.
 
 A replayed answer says so:
 

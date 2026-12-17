@@ -12,3 +12,9 @@ artifacts/
 .cache/
 prism/node_modules/
 .DS_Store
+
+# The ERP worker example's default files.
+erp-worker-state.json
+demo-erp.json
+erp-worker-state.json.tmp
+demo-erp.json.tmp
