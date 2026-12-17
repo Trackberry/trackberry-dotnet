@@ -38,9 +38,12 @@ public sealed class ErpDates
         if (instant is not { } value)
             return null;
         var zone = TimeSpan.Zero;
-        if (offset != null && TimeSpan.TryParse(offset.TrimStart('+'), out var parsed) && Math.Abs(parsed.TotalHours) < 24)
+        // DateTimeOffset takes whole minutes within 14 hours either way; anything else is read as UTC.
+        if (offset != null && TimeSpan.TryParse(offset.TrimStart('+'), out var parsed)
+            && Math.Abs(parsed.TotalHours) <= 14 && parsed.Ticks % TimeSpan.TicksPerMinute == 0)
             zone = parsed;
-        return DateOnly.FromDateTime(value.ToOffset(zone).DateTime);
+        try { return DateOnly.FromDateTime(value.ToOffset(zone).DateTime); }
+        catch (ArgumentOutOfRangeException) { return DateOnly.FromDateTime(value.UtcDateTime); }
     }
 }
 
@@ -49,6 +52,8 @@ public sealed class ErpRecord
 {
     public string ShipmentId { get; set; } = "";
     public string ErpReference { get; set; } = "";
+    /// <summary>The supplier's ERP code as the consignment gave it with these figures.</summary>
+    public string? SupplierErpCode { get; set; }
     public string? FiguresVersion { get; set; }
     /// <summary>False from the moment the record is written until Trackberry has been told, so a crash in between is found on the next run.</summary>
     public bool Recorded { get; set; }

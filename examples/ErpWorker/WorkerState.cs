@@ -13,6 +13,9 @@ public sealed class WorkerState
 
     /// <summary>Shipment id to the <c>updated_at</c> last processed. A shipment is skipped only when both match.</summary>
     public Dictionary<string, DateTimeOffset> Seen { get; set; } = new();
+
+    /// <summary>Shipments started and not finished (see <c>ErpWorker</c>): read by id on every pass, whatever the list says.</summary>
+    public HashSet<string> Waiting { get; set; } = new();
 }
 
 /// <summary>The state in a JSON file.</summary>
@@ -24,19 +27,31 @@ public sealed class StateStore
 
     public StateStore(string path) => _path = path;
 
-    public WorkerState Load() =>
-        File.Exists(_path) ? JsonSerializer.Deserialize<WorkerState>(File.ReadAllText(_path), Json) ?? new WorkerState() : new WorkerState();
+    public WorkerState Load()
+    {
+        if (!File.Exists(_path))
+            return new WorkerState();
+        try { return JsonSerializer.Deserialize<WorkerState>(File.ReadAllText(_path), Json) ?? new WorkerState(); }
+        catch (JsonException e) { throw new InvalidDataException($"The state file {_path} is not readable: {e.Message}", e); }
+    }
 
     public void Save(WorkerState state) => AtomicFile.Write(_path, JsonSerializer.Serialize(state, Json));
 }
 
 public static class AtomicFile
 {
-    /// <summary>Writes a temp file next to the target, then renames it over it: a crash leaves the old file or the new one, never half of one.</summary>
+    /// <summary>
+    /// Writes a temp file next to the target, flushes it to disk, then renames it over the target: a crash
+    /// (of the process or the machine) leaves the old file or the new one, never half of one.
+    /// </summary>
     public static void Write(string path, string contents)
     {
         var temp = path + ".tmp";
-        File.WriteAllText(temp, contents);
+        using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write))
+        {
+            file.Write(System.Text.Encoding.UTF8.GetBytes(contents));
+            file.Flush(flushToDisk: true);
+        }
         File.Move(temp, path, overwrite: true);
     }
 }

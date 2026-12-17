@@ -32,12 +32,16 @@ public sealed class DemoErp : IErp
             errors.Add(new ErpError(ReportErpImportFailedRequestErrorsInner.CodeEnum.UnknownSupplier,
                 $"The supplier {consignment.Supplier?.Name ?? "(none)"} has no code in the ERP"));
 
+        // The supplier is read from the consignment: the figures version covers its code, and the listed shipment can be minutes old.
         foreach (var line in Lines(consignment).Where(line => string.IsNullOrWhiteSpace(line.ArticleCode)))
             // Send both codes exactly as read (null stays null): with them, Trackberry clears the error
             // once its catalogue gives the line other codes.
             errors.Add(new ErpError(ReportErpImportFailedRequestErrorsInner.CodeEnum.UnknownArticle,
                 $"No article in the ERP for {line.ProduceName} {line.Variety} {line.Calibre} {line.PackFormat}",
                 line.PackingLineId, line.ArticleCode, line.SubArticleCode));
+
+        foreach (var line in Lines(consignment).Where(line => line.BoxCount is null))
+            errors.Add(new ErpError(ReportErpImportFailedRequestErrorsInner.CodeEnum.InvalidValue, "The line has no box count", line.PackingLineId));
 
         return errors;
     }
@@ -49,6 +53,7 @@ public sealed class DemoErp : IErp
         {
             ShipmentId = shipment.Id,
             ErpReference = $"DEMO-{++book.Last:D4}",
+            SupplierErpCode = consignment.Supplier?.ErpCode,
             FiguresVersion = consignment.FiguresVersion,
             Recorded = false,
             Lines = Lines(consignment).Select(ToErpLine).ToList(),
@@ -74,6 +79,7 @@ public sealed class DemoErp : IErp
         var held = record.Lines.Select(line => line.PackingLineId).ToHashSet();
         record.Lines.AddRange(incoming.Values.Where(line => !held.Contains(line.PackingLineId)).Select(ToErpLine));
 
+        record.SupplierErpCode = consignment.Supplier?.ErpCode;
         record.FiguresVersion = consignment.FiguresVersion;
         record.Recorded = false;
         record.Dates = ErpDates.From(shipment);
@@ -106,7 +112,7 @@ public sealed class DemoErp : IErp
         PackingLineId = line.PackingLineId,
         ArticleCode = line.ArticleCode,
         SubArticleCode = line.SubArticleCode,
-        BoxCount = line.BoxCount ?? 0,
+        BoxCount = line.BoxCount!.Value,  // Validate refused lines without one.
     };
 
     private void Store(ErpRecord record)
@@ -116,8 +122,13 @@ public sealed class DemoErp : IErp
         Save(book);
     }
 
-    private Book Load() =>
-        File.Exists(_path) ? JsonSerializer.Deserialize<Book>(File.ReadAllText(_path)) ?? new Book() : new Book();
+    private Book Load()
+    {
+        if (!File.Exists(_path))
+            return new Book();
+        try { return JsonSerializer.Deserialize<Book>(File.ReadAllText(_path)) ?? new Book(); }
+        catch (JsonException e) { throw new InvalidDataException($"The demo ERP file {_path} is not readable: {e.Message}", e); }
+    }
 
     private void Save(Book book) => AtomicFile.Write(_path, JsonSerializer.Serialize(book, Json));
 }
