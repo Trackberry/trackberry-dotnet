@@ -1,0 +1,42 @@
+using System.Text.Json;
+
+namespace ErpWorkerExample;
+
+/// <summary>What the worker remembers between runs. Kept apart from the ERP's records: it is the worker's, not the ERP's.</summary>
+public sealed class WorkerState
+{
+    /// <summary>When the last complete work poll started. Null before the first one: then everything waiting is imported.</summary>
+    public DateTimeOffset? WorkCursor { get; set; }
+
+    /// <summary>The same for the dates poll.</summary>
+    public DateTimeOffset? DatesCursor { get; set; }
+
+    /// <summary>Shipment id to the <c>updated_at</c> last processed. A shipment is skipped only when both match.</summary>
+    public Dictionary<string, DateTimeOffset> Seen { get; set; } = new();
+}
+
+/// <summary>The state in a JSON file.</summary>
+public sealed class StateStore
+{
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+
+    private readonly string _path;
+
+    public StateStore(string path) => _path = path;
+
+    public WorkerState Load() =>
+        File.Exists(_path) ? JsonSerializer.Deserialize<WorkerState>(File.ReadAllText(_path), Json) ?? new WorkerState() : new WorkerState();
+
+    public void Save(WorkerState state) => AtomicFile.Write(_path, JsonSerializer.Serialize(state, Json));
+}
+
+public static class AtomicFile
+{
+    /// <summary>Writes a temp file next to the target, then renames it over it: a crash leaves the old file or the new one, never half of one.</summary>
+    public static void Write(string path, string contents)
+    {
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, contents);
+        File.Move(temp, path, overwrite: true);
+    }
+}
