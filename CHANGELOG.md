@@ -2,8 +2,11 @@
 
 Versions follow [semantic versioning](https://semver.org): tag `v0.1.0` publishes `0.1.0` to NuGet. Below 1.0, a minor version adds or changes generated code and a patch version only fixes; from 1.0, a major version is a breaking change or a new pinned API version. Each entry names the API version the release pins; a release that moves the pin to a new API version says "breaking" at the top.
 
-## Unreleased
+## 0.2.1 (2026-12-23)
 
+API version `2026-10-01`. Targets .NET 10 (`net10.0`).
+
+- Security: the package now brings `System.Text.Json` 11.0.1 (through the `Microsoft.Extensions` packages, 11.0.1) instead of 11.0.0, which has two high-severity vulnerabilities, CVE-2026-128145 and CVE-2026-136570. No change to the client itself.
 - New example, `examples/ErpWorker`: a reference ERP sync worker (a work poll, a dates poll, a state file, every error case) to copy. Not part of the NuGet package.
 - README: the `RecordErpExportAsync` example no longer shows an idempotency key built from the shipment and the figures version. Trackberry keeps the first answer to a key for 24 hours, errors included, so such a key keeps replaying `erp_not_ready` after the shipment is confirmed. The client's own key per call is the right one.
 
