@@ -38,14 +38,16 @@ namespace Trackberry.Model
         /// <param name="reviewStatus">Where the shipment stands for the ERP afterwards: &#x60;exported&#x60;, unless something changed in the meantime, such as figures corrected after the ERP read them (&#x60;changed_since_export&#x60;).</param>
         /// <param name="erpReference">The ERP&#39;s own reference for the shipment. Null when none is set.</param>
         /// <param name="exportedAt">When the shipment was last recorded as exported, by this endpoint or by a file download.</param>
+        /// <param name="reservation">The reservation of the shipment that is still open after this call. Null when there is none.</param>
         [JsonConstructor]
-        public ErpExport(ObjectEnum @object, string shipmentId, string reviewStatus, string? erpReference = default, DateTimeOffset? exportedAt = default)
+        public ErpExport(ObjectEnum @object, string shipmentId, string reviewStatus, string? erpReference = default, DateTimeOffset? exportedAt = default, ErpReservation? reservation = default)
         {
             Object = @object;
             ShipmentId = shipmentId;
             ReviewStatus = reviewStatus;
             ErpReference = erpReference;
             ExportedAt = exportedAt;
+            Reservation = reservation;
             OnCreated();
         }
 
@@ -156,6 +158,13 @@ namespace Trackberry.Model
         public DateTimeOffset? ExportedAt { get; set; }
 
         /// <summary>
+        /// The reservation of the shipment that is still open after this call. Null when there is none.
+        /// </summary>
+        /// <value>The reservation of the shipment that is still open after this call. Null when there is none.</value>
+        [JsonPropertyName("reservation")]
+        public ErpReservation? Reservation { get; set; }
+
+        /// <summary>
         /// Gets or Sets additional properties
         /// </summary>
         [JsonExtensionData]
@@ -174,6 +183,7 @@ namespace Trackberry.Model
             sb.Append("  ReviewStatus: ").Append(ReviewStatus).Append("\n");
             sb.Append("  ErpReference: ").Append(ErpReference).Append("\n");
             sb.Append("  ExportedAt: ").Append(ExportedAt).Append("\n");
+            sb.Append("  Reservation: ").Append(Reservation).Append("\n");
             sb.Append("  AdditionalProperties: ").Append(AdditionalProperties).Append("\n");
             sb.Append("}\n");
             return sb.ToString();
@@ -217,6 +227,7 @@ namespace Trackberry.Model
             Option<string?> reviewStatus = default;
             Option<string?> erpReference = default;
             Option<DateTimeOffset?> exportedAt = default;
+            Option<ErpReservation?> reservation = default;
 
             while (utf8JsonReader.Read())
             {
@@ -255,6 +266,9 @@ namespace Trackberry.Model
                         case "exported_at":
                             exportedAt = new Option<DateTimeOffset?>(JsonSerializer.Deserialize<DateTimeOffset?>(ref utf8JsonReader, jsonSerializerOptions));
                             break;
+                        case "reservation":
+                            reservation = new Option<ErpReservation?>(JsonSerializer.Deserialize<ErpReservation>(ref utf8JsonReader, jsonSerializerOptions));
+                            break;
                         default:
                             break;
                     }
@@ -276,6 +290,9 @@ namespace Trackberry.Model
             if (!exportedAt.IsSet)
                 throw new JsonException("Property is required for class ErpExport: exported_at.");
 
+            if (!reservation.IsSet)
+                throw new JsonException("Property is required for class ErpExport: reservation.");
+
             if (varObject.IsSet && varObject.Value == null)
                 throw new JsonException("Property is not nullable for class ErpExport: object.");
 
@@ -285,7 +302,7 @@ namespace Trackberry.Model
             if (reviewStatus.IsSet && reviewStatus.Value == null)
                 throw new JsonException("Property is not nullable for class ErpExport: review_status.");
 
-            return new ErpExport(varObject.Value!.Value!, shipmentId.Value!, reviewStatus.Value!, erpReference.Value!, exportedAt.Value!);
+            return new ErpExport(varObject.Value!.Value!, shipmentId.Value!, reviewStatus.Value!, erpReference.Value!, exportedAt.Value!, reservation.Value!);
         }
 
         /// <summary>
@@ -328,6 +345,14 @@ namespace Trackberry.Model
             }
             else
                 writer.WriteNull("exported_at");
+
+            if (erpExport.Reservation != null)
+            {
+                writer.WritePropertyName("reservation");
+                JsonSerializer.Serialize(writer, erpExport.Reservation, jsonSerializerOptions);
+            }
+            else
+                writer.WriteNull("reservation");
         }
     }
 }

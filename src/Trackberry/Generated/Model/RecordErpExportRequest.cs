@@ -35,11 +35,13 @@ namespace Trackberry.Model
         /// </summary>
         /// <param name="figuresVersion">The &#x60;figures_version&#x60; of the &#x60;get_erp_consignment&#x60; response the ERP imported, unchanged.</param>
         /// <param name="erpReference">The ERP&#39;s own reference for the shipment, up to 255 characters. Null clears it; leave the key out to keep what it is.</param>
+        /// <param name="reservationId">The id &#x60;reserve_shipment_for_erp&#x60; gave you (&#x60;erv_&#x60; prefix), when you reserved the shipment.</param>
         [JsonConstructor]
-        public RecordErpExportRequest(string figuresVersion, Option<string?> erpReference = default)
+        public RecordErpExportRequest(string figuresVersion, Option<string?> erpReference = default, Option<string?> reservationId = default)
         {
             FiguresVersion = figuresVersion;
             ErpReferenceOption = erpReference;
+            ReservationIdOption = reservationId;
             OnCreated();
         }
 
@@ -67,6 +69,20 @@ namespace Trackberry.Model
         public string? ErpReference { get { return this.ErpReferenceOption.Value; } set { this.ErpReferenceOption = new(value); } }
 
         /// <summary>
+        /// Used to track the state of ReservationId
+        /// </summary>
+        [JsonIgnore]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        public Option<string?> ReservationIdOption { get; private set; }
+
+        /// <summary>
+        /// The id &#x60;reserve_shipment_for_erp&#x60; gave you (&#x60;erv_&#x60; prefix), when you reserved the shipment.
+        /// </summary>
+        /// <value>The id &#x60;reserve_shipment_for_erp&#x60; gave you (&#x60;erv_&#x60; prefix), when you reserved the shipment.</value>
+        [JsonPropertyName("reservation_id")]
+        public string? ReservationId { get { return this.ReservationIdOption.Value; } set { this.ReservationIdOption = new(value); } }
+
+        /// <summary>
         /// Gets or Sets additional properties
         /// </summary>
         [JsonExtensionData]
@@ -82,6 +98,7 @@ namespace Trackberry.Model
             sb.Append("class RecordErpExportRequest {\n");
             sb.Append("  FiguresVersion: ").Append(FiguresVersion).Append("\n");
             sb.Append("  ErpReference: ").Append(ErpReference).Append("\n");
+            sb.Append("  ReservationId: ").Append(ReservationId).Append("\n");
             sb.Append("  AdditionalProperties: ").Append(AdditionalProperties).Append("\n");
             sb.Append("}\n");
             return sb.ToString();
@@ -122,6 +139,7 @@ namespace Trackberry.Model
 
             Option<string?> figuresVersion = default;
             Option<string?> erpReference = default;
+            Option<string?> reservationId = default;
 
             while (utf8JsonReader.Read())
             {
@@ -144,6 +162,9 @@ namespace Trackberry.Model
                         case "erp_reference":
                             erpReference = new Option<string?>(utf8JsonReader.GetString());
                             break;
+                        case "reservation_id":
+                            reservationId = new Option<string?>(utf8JsonReader.GetString());
+                            break;
                         default:
                             break;
                     }
@@ -156,7 +177,7 @@ namespace Trackberry.Model
             if (figuresVersion.IsSet && figuresVersion.Value == null)
                 throw new JsonException("Property is not nullable for class RecordErpExportRequest: figures_version.");
 
-            return new RecordErpExportRequest(figuresVersion.Value!, erpReference);
+            return new RecordErpExportRequest(figuresVersion.Value!, erpReference, reservationId);
         }
 
         /// <summary>
@@ -188,6 +209,12 @@ namespace Trackberry.Model
                     writer.WriteString("erp_reference", recordErpExportRequest.ErpReference);
                 else
                     writer.WriteNull("erp_reference");
+
+            if (recordErpExportRequest.ReservationIdOption.IsSet)
+                if (recordErpExportRequest.ReservationIdOption.Value != null)
+                    writer.WriteString("reservation_id", recordErpExportRequest.ReservationId);
+                else
+                    writer.WriteNull("reservation_id");
         }
     }
 }

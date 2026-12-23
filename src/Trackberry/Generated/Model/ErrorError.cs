@@ -208,709 +208,719 @@ namespace Trackberry.Model
             AlreadyRequested = 4,
 
             /// <summary>
+            /// Enum AlreadyReserved for value: already_reserved
+            /// </summary>
+            AlreadyReserved = 5,
+
+            /// <summary>
             /// Enum AlreadyRunning for value: already_running
             /// </summary>
-            AlreadyRunning = 5,
+            AlreadyRunning = 6,
 
             /// <summary>
             /// Enum AlreadySent for value: already_sent
             /// </summary>
-            AlreadySent = 6,
+            AlreadySent = 7,
 
             /// <summary>
             /// Enum AmbiguousContainer for value: ambiguous_container
             /// </summary>
-            AmbiguousContainer = 7,
+            AmbiguousContainer = 8,
 
             /// <summary>
             /// Enum AmbiguousLabel for value: ambiguous_label
             /// </summary>
-            AmbiguousLabel = 8,
+            AmbiguousLabel = 9,
 
             /// <summary>
             /// Enum AmbiguousReference for value: ambiguous_reference
             /// </summary>
-            AmbiguousReference = 9,
+            AmbiguousReference = 10,
 
             /// <summary>
             /// Enum BasisWithoutDays for value: basis_without_days
             /// </summary>
-            BasisWithoutDays = 10,
+            BasisWithoutDays = 11,
 
             /// <summary>
             /// Enum BeforeDeparture for value: before_departure
             /// </summary>
-            BeforeDeparture = 11,
+            BeforeDeparture = 12,
 
             /// <summary>
             /// Enum BillingBlocked for value: billing_blocked
             /// </summary>
-            BillingBlocked = 12,
+            BillingBlocked = 13,
 
             /// <summary>
             /// Enum BoxesAllocated for value: boxes_allocated
             /// </summary>
-            BoxesAllocated = 13,
+            BoxesAllocated = 14,
 
             /// <summary>
             /// Enum BoxesPreallocated for value: boxes_preallocated
             /// </summary>
-            BoxesPreallocated = 14,
+            BoxesPreallocated = 15,
 
             /// <summary>
             /// Enum Busy for value: busy
             /// </summary>
-            Busy = 15,
+            Busy = 16,
 
             /// <summary>
             /// Enum CannotApply for value: cannot_apply
             /// </summary>
-            CannotApply = 16,
+            CannotApply = 17,
 
             /// <summary>
             /// Enum CannotMarkArrived for value: cannot_mark_arrived
             /// </summary>
-            CannotMarkArrived = 17,
+            CannotMarkArrived = 18,
 
             /// <summary>
             /// Enum CannotMarkInWarehouse for value: cannot_mark_in_warehouse
             /// </summary>
-            CannotMarkInWarehouse = 18,
+            CannotMarkInWarehouse = 19,
 
             /// <summary>
             /// Enum CatalogueNotArticleSource for value: catalogue_not_article_source
             /// </summary>
-            CatalogueNotArticleSource = 19,
+            CatalogueNotArticleSource = 20,
 
             /// <summary>
             /// Enum ClaimPackNotReady for value: claim_pack_not_ready
             /// </summary>
-            ClaimPackNotReady = 20,
+            ClaimPackNotReady = 21,
 
             /// <summary>
             /// Enum CompanyExists for value: company_exists
             /// </summary>
-            CompanyExists = 21,
+            CompanyExists = 22,
 
             /// <summary>
             /// Enum ConfirmationInvalid for value: confirmation_invalid
             /// </summary>
-            ConfirmationInvalid = 22,
+            ConfirmationInvalid = 23,
 
             /// <summary>
             /// Enum ConfirmationTooSoon for value: confirmation_too_soon
             /// </summary>
-            ConfirmationTooSoon = 23,
+            ConfirmationTooSoon = 24,
 
             /// <summary>
             /// Enum ConfirmationUsed for value: confirmation_used
             /// </summary>
-            ConfirmationUsed = 24,
+            ConfirmationUsed = 25,
 
             /// <summary>
             /// Enum CorrectionInProgress for value: correction_in_progress
             /// </summary>
-            CorrectionInProgress = 25,
+            CorrectionInProgress = 26,
 
             /// <summary>
             /// Enum DeleteFailed for value: delete_failed
             /// </summary>
-            DeleteFailed = 26,
+            DeleteFailed = 27,
 
             /// <summary>
             /// Enum DeliveryFailed for value: delivery_failed
             /// </summary>
-            DeliveryFailed = 27,
+            DeliveryFailed = 28,
 
             /// <summary>
             /// Enum DocsConsoleSandboxOnly for value: docs_console_sandbox_only
             /// </summary>
-            DocsConsoleSandboxOnly = 28,
+            DocsConsoleSandboxOnly = 29,
 
             /// <summary>
             /// Enum DocumentProcessing for value: document_processing
             /// </summary>
-            DocumentProcessing = 29,
+            DocumentProcessing = 30,
 
             /// <summary>
             /// Enum DocumentSuperseded for value: document_superseded
             /// </summary>
-            DocumentSuperseded = 30,
+            DocumentSuperseded = 31,
 
             /// <summary>
             /// Enum DuplicateErpNumber for value: duplicate_erp_number
             /// </summary>
-            DuplicateErpNumber = 31,
+            DuplicateErpNumber = 32,
 
             /// <summary>
             /// Enum EmailReleaseRateLimited for value: email_release_rate_limited
             /// </summary>
-            EmailReleaseRateLimited = 32,
+            EmailReleaseRateLimited = 33,
 
             /// <summary>
             /// Enum EmailRetryRateLimited for value: email_retry_rate_limited
             /// </summary>
-            EmailRetryRateLimited = 33,
+            EmailRetryRateLimited = 34,
 
             /// <summary>
             /// Enum ErpAttributesIncomplete for value: erp_attributes_incomplete
             /// </summary>
-            ErpAttributesIncomplete = 34,
+            ErpAttributesIncomplete = 35,
 
             /// <summary>
             /// Enum ErpBlocked for value: erp_blocked
             /// </summary>
-            ErpBlocked = 35,
+            ErpBlocked = 36,
 
             /// <summary>
             /// Enum ErpNotReady for value: erp_not_ready
             /// </summary>
-            ErpNotReady = 36,
+            ErpNotReady = 37,
 
             /// <summary>
             /// Enum ErpNumberIncomplete for value: erp_number_incomplete
             /// </summary>
-            ErpNumberIncomplete = 37,
+            ErpNumberIncomplete = 38,
 
             /// <summary>
             /// Enum ErpSignoffNotExplicit for value: erp_signoff_not_explicit
             /// </summary>
-            ErpSignoffNotExplicit = 38,
+            ErpSignoffNotExplicit = 39,
 
             /// <summary>
             /// Enum FeedInProgress for value: feed_in_progress
             /// </summary>
-            FeedInProgress = 39,
+            FeedInProgress = 40,
 
             /// <summary>
             /// Enum FiguresVersionRequired for value: figures_version_required
             /// </summary>
-            FiguresVersionRequired = 40,
+            FiguresVersionRequired = 41,
 
             /// <summary>
             /// Enum FileEmpty for value: file_empty
             /// </summary>
-            FileEmpty = 41,
+            FileEmpty = 42,
 
             /// <summary>
             /// Enum FileMissing for value: file_missing
             /// </summary>
-            FileMissing = 42,
+            FileMissing = 43,
 
             /// <summary>
             /// Enum FileTooLarge for value: file_too_large
             /// </summary>
-            FileTooLarge = 43,
+            FileTooLarge = 44,
 
             /// <summary>
             /// Enum FutureDate for value: future_date
             /// </summary>
-            FutureDate = 44,
+            FutureDate = 45,
 
             /// <summary>
             /// Enum HouseBlReference for value: house_bl_reference
             /// </summary>
-            HouseBlReference = 45,
+            HouseBlReference = 46,
 
             /// <summary>
             /// Enum IdempotencyKeyInProgress for value: idempotency_key_in_progress
             /// </summary>
-            IdempotencyKeyInProgress = 46,
+            IdempotencyKeyInProgress = 47,
 
             /// <summary>
             /// Enum IdempotencyKeyRequired for value: idempotency_key_required
             /// </summary>
-            IdempotencyKeyRequired = 47,
+            IdempotencyKeyRequired = 48,
 
             /// <summary>
             /// Enum IdempotencyKeyReused for value: idempotency_key_reused
             /// </summary>
-            IdempotencyKeyReused = 48,
+            IdempotencyKeyReused = 49,
 
             /// <summary>
             /// Enum IdempotencyResponseTooLarge for value: idempotency_response_too_large
             /// </summary>
-            IdempotencyResponseTooLarge = 49,
+            IdempotencyResponseTooLarge = 50,
 
             /// <summary>
             /// Enum InsufficientScope for value: insufficient_scope
             /// </summary>
-            InsufficientScope = 50,
+            InsufficientScope = 51,
 
             /// <summary>
             /// Enum InvalidAlertIds for value: invalid_alert_ids
             /// </summary>
-            InvalidAlertIds = 51,
+            InvalidAlertIds = 52,
 
             /// <summary>
             /// Enum InvalidCode for value: invalid_code
             /// </summary>
-            InvalidCode = 52,
+            InvalidCode = 53,
 
             /// <summary>
             /// Enum InvalidDate for value: invalid_date
             /// </summary>
-            InvalidDate = 53,
+            InvalidDate = 54,
 
             /// <summary>
             /// Enum InvalidGgn for value: invalid_ggn
             /// </summary>
-            InvalidGgn = 54,
+            InvalidGgn = 55,
 
             /// <summary>
             /// Enum InvalidGroup for value: invalid_group
             /// </summary>
-            InvalidGroup = 55,
+            InvalidGroup = 56,
 
             /// <summary>
             /// Enum InvalidPackingLine for value: invalid_packing_line
             /// </summary>
-            InvalidPackingLine = 56,
+            InvalidPackingLine = 57,
 
             /// <summary>
             /// Enum InvalidParameter for value: invalid_parameter
             /// </summary>
-            InvalidParameter = 57,
+            InvalidParameter = 58,
 
             /// <summary>
             /// Enum InvalidSchedule for value: invalid_schedule
             /// </summary>
-            InvalidSchedule = 58,
+            InvalidSchedule = 59,
 
             /// <summary>
             /// Enum InvalidToken for value: invalid_token
             /// </summary>
-            InvalidToken = 59,
+            InvalidToken = 60,
 
             /// <summary>
             /// Enum InvalidTransportReference for value: invalid_transport_reference
             /// </summary>
-            InvalidTransportReference = 60,
+            InvalidTransportReference = 61,
 
             /// <summary>
             /// Enum InvalidVersion for value: invalid_version
             /// </summary>
-            InvalidVersion = 61,
+            InvalidVersion = 62,
 
             /// <summary>
             /// Enum InvalidVessel for value: invalid_vessel
             /// </summary>
-            InvalidVessel = 62,
+            InvalidVessel = 63,
 
             /// <summary>
             /// Enum InvalidWeek for value: invalid_week
             /// </summary>
-            InvalidWeek = 63,
+            InvalidWeek = 64,
 
             /// <summary>
             /// Enum IssueNoLongerFiring for value: issue_no_longer_firing
             /// </summary>
-            IssueNoLongerFiring = 64,
+            IssueNoLongerFiring = 65,
 
             /// <summary>
             /// Enum LineNotMappable for value: line_not_mappable
             /// </summary>
-            LineNotMappable = 65,
+            LineNotMappable = 66,
 
             /// <summary>
             /// Enum MissingToken for value: missing_token
             /// </summary>
-            MissingToken = 66,
+            MissingToken = 67,
 
             /// <summary>
             /// Enum MoveFailed for value: move_failed
             /// </summary>
-            MoveFailed = 67,
+            MoveFailed = 68,
 
             /// <summary>
             /// Enum MultipleContainers for value: multiple_containers
             /// </summary>
-            MultipleContainers = 68,
+            MultipleContainers = 69,
 
             /// <summary>
             /// Enum MultiplePackingLists for value: multiple_packing_lists
             /// </summary>
-            MultiplePackingLists = 69,
+            MultiplePackingLists = 70,
 
             /// <summary>
             /// Enum NoAlert for value: no_alert
             /// </summary>
-            NoAlert = 70,
+            NoAlert = 71,
 
             /// <summary>
             /// Enum NoDocument for value: no_document
             /// </summary>
-            NoDocument = 71,
+            NoDocument = 72,
 
             /// <summary>
             /// Enum NoPackingLines for value: no_packing_lines
             /// </summary>
-            NoPackingLines = 72,
+            NoPackingLines = 73,
 
             /// <summary>
             /// Enum NoSandbox for value: no_sandbox
             /// </summary>
-            NoSandbox = 73,
+            NoSandbox = 74,
 
             /// <summary>
             /// Enum NoShipment for value: no_shipment
             /// </summary>
-            NoShipment = 74,
+            NoShipment = 75,
 
             /// <summary>
             /// Enum NoSuggestion for value: no_suggestion
             /// </summary>
-            NoSuggestion = 75,
+            NoSuggestion = 76,
 
             /// <summary>
             /// Enum NotASibling for value: not_a_sibling
             /// </summary>
-            NotASibling = 76,
+            NotASibling = 77,
 
             /// <summary>
             /// Enum NotASubArticle for value: not_a_sub_article
             /// </summary>
-            NotASubArticle = 77,
+            NotASubArticle = 78,
 
             /// <summary>
             /// Enum NotASupplier for value: not_a_supplier
             /// </summary>
-            NotASupplier = 78,
+            NotASupplier = 79,
 
             /// <summary>
             /// Enum NotAllowed for value: not_allowed
             /// </summary>
-            NotAllowed = 79,
+            NotAllowed = 80,
 
             /// <summary>
             /// Enum NotConfirmed for value: not_confirmed
             /// </summary>
-            NotConfirmed = 80,
+            NotConfirmed = 81,
 
             /// <summary>
             /// Enum NotFailed for value: not_failed
             /// </summary>
-            NotFailed = 81,
+            NotFailed = 82,
 
             /// <summary>
             /// Enum NotFollowable for value: not_followable
             /// </summary>
-            NotFollowable = 82,
+            NotFollowable = 83,
 
             /// <summary>
             /// Enum NotGoodsReceipt for value: not_goods_receipt
             /// </summary>
-            NotGoodsReceipt = 83,
+            NotGoodsReceipt = 84,
 
             /// <summary>
             /// Enum NotHeld for value: not_held
             /// </summary>
-            NotHeld = 84,
+            NotHeld = 85,
 
             /// <summary>
             /// Enum NotImported for value: not_imported
             /// </summary>
-            NotImported = 85,
+            NotImported = 86,
 
             /// <summary>
             /// Enum NotLcl for value: not_lcl
             /// </summary>
-            NotLcl = 86,
+            NotLcl = 87,
 
             /// <summary>
             /// Enum NotMatched for value: not_matched
             /// </summary>
-            NotMatched = 87,
+            NotMatched = 88,
 
             /// <summary>
             /// Enum NotPlanned for value: not_planned
             /// </summary>
-            NotPlanned = 88,
+            NotPlanned = 89,
 
             /// <summary>
             /// Enum NotProposed for value: not_proposed
             /// </summary>
-            NotProposed = 89,
+            NotProposed = 90,
 
             /// <summary>
             /// Enum NotRejected for value: not_rejected
             /// </summary>
-            NotRejected = 90,
+            NotRejected = 91,
 
             /// <summary>
             /// Enum NotRestorable for value: not_restorable
             /// </summary>
-            NotRestorable = 91,
+            NotRestorable = 92,
 
             /// <summary>
             /// Enum NotRunning for value: not_running
             /// </summary>
-            NotRunning = 92,
+            NotRunning = 93,
 
             /// <summary>
             /// Enum NotShareable for value: not_shareable
             /// </summary>
-            NotShareable = 93,
+            NotShareable = 94,
 
             /// <summary>
             /// Enum NotTrackable for value: not_trackable
             /// </summary>
-            NotTrackable = 94,
+            NotTrackable = 95,
 
             /// <summary>
             /// Enum NotTrusted for value: not_trusted
             /// </summary>
-            NotTrusted = 95,
+            NotTrusted = 96,
 
             /// <summary>
             /// Enum NothingToAcknowledge for value: nothing_to_acknowledge
             /// </summary>
-            NothingToAcknowledge = 96,
+            NothingToAcknowledge = 97,
 
             /// <summary>
             /// Enum NothingToMap for value: nothing_to_map
             /// </summary>
-            NothingToMap = 97,
+            NothingToMap = 98,
 
             /// <summary>
             /// Enum OrganicMismatch for value: organic_mismatch
             /// </summary>
-            OrganicMismatch = 98,
+            OrganicMismatch = 99,
 
             /// <summary>
             /// Enum OverlapsExistingRule for value: overlaps_existing_rule
             /// </summary>
-            OverlapsExistingRule = 99,
+            OverlapsExistingRule = 100,
 
             /// <summary>
             /// Enum OwnName for value: own_name
             /// </summary>
-            OwnName = 100,
+            OwnName = 101,
 
             /// <summary>
             /// Enum PackingLineNotOnShipment for value: packing_line_not_on_shipment
             /// </summary>
-            PackingLineNotOnShipment = 101,
+            PackingLineNotOnShipment = 102,
 
             /// <summary>
             /// Enum PendingApproval for value: pending_approval
             /// </summary>
-            PendingApproval = 102,
+            PendingApproval = 103,
 
             /// <summary>
             /// Enum PreviewChanged for value: preview_changed
             /// </summary>
-            PreviewChanged = 103,
+            PreviewChanged = 104,
 
             /// <summary>
             /// Enum ProduceMismatch for value: produce_mismatch
             /// </summary>
-            ProduceMismatch = 104,
+            ProduceMismatch = 105,
 
             /// <summary>
             /// Enum ProductCatalogueDisabled for value: product_catalogue_disabled
             /// </summary>
-            ProductCatalogueDisabled = 105,
+            ProductCatalogueDisabled = 106,
 
             /// <summary>
             /// Enum ProductDiscontinued for value: product_discontinued
             /// </summary>
-            ProductDiscontinued = 106,
+            ProductDiscontinued = 107,
 
             /// <summary>
             /// Enum ProductExists for value: product_exists
             /// </summary>
-            ProductExists = 107,
+            ProductExists = 108,
 
             /// <summary>
             /// Enum ProductNotFound for value: product_not_found
             /// </summary>
-            ProductNotFound = 108,
+            ProductNotFound = 109,
 
             /// <summary>
             /// Enum RaceLost for value: race_lost
             /// </summary>
-            RaceLost = 109,
+            RaceLost = 110,
 
             /// <summary>
             /// Enum RateLimited for value: rate_limited
             /// </summary>
-            RateLimited = 110,
+            RateLimited = 111,
 
             /// <summary>
             /// Enum ReadOnlyMember for value: read_only_member
             /// </summary>
-            ReadOnlyMember = 111,
+            ReadOnlyMember = 112,
 
             /// <summary>
             /// Enum ReextractRateLimited for value: reextract_rate_limited
             /// </summary>
-            ReextractRateLimited = 112,
+            ReextractRateLimited = 113,
 
             /// <summary>
             /// Enum ReferenceExists for value: reference_exists
             /// </summary>
-            ReferenceExists = 113,
+            ReferenceExists = 114,
 
             /// <summary>
             /// Enum ReferenceTaken for value: reference_taken
             /// </summary>
-            ReferenceTaken = 114,
+            ReferenceTaken = 115,
 
             /// <summary>
             /// Enum RefreshTooSoon for value: refresh_too_soon
             /// </summary>
-            RefreshTooSoon = 115,
+            RefreshTooSoon = 116,
+
+            /// <summary>
+            /// Enum ReservationEnded for value: reservation_ended
+            /// </summary>
+            ReservationEnded = 117,
 
             /// <summary>
             /// Enum ResourceMissing for value: resource_missing
             /// </summary>
-            ResourceMissing = 116,
+            ResourceMissing = 118,
 
             /// <summary>
             /// Enum RevokeNotAllowed for value: revoke_not_allowed
             /// </summary>
-            RevokeNotAllowed = 117,
+            RevokeNotAllowed = 119,
 
             /// <summary>
             /// Enum RuleInvalid for value: rule_invalid
             /// </summary>
-            RuleInvalid = 118,
+            RuleInvalid = 120,
 
             /// <summary>
             /// Enum SandboxOnly for value: sandbox_only
             /// </summary>
-            SandboxOnly = 119,
+            SandboxOnly = 121,
 
             /// <summary>
             /// Enum SandboxUnavailable for value: sandbox_unavailable
             /// </summary>
-            SandboxUnavailable = 120,
+            SandboxUnavailable = 122,
 
             /// <summary>
             /// Enum ScanBlocked for value: scan_blocked
             /// </summary>
-            ScanBlocked = 121,
+            ScanBlocked = 123,
 
             /// <summary>
             /// Enum SharedDocument for value: shared_document
             /// </summary>
-            SharedDocument = 122,
+            SharedDocument = 124,
 
             /// <summary>
             /// Enum ShipmentFrozen for value: shipment_frozen
             /// </summary>
-            ShipmentFrozen = 123,
+            ShipmentFrozen = 125,
 
             /// <summary>
             /// Enum ShipmentFull for value: shipment_full
             /// </summary>
-            ShipmentFull = 124,
+            ShipmentFull = 126,
 
             /// <summary>
             /// Enum ShipmentInWarehouse for value: shipment_in_warehouse
             /// </summary>
-            ShipmentInWarehouse = 125,
+            ShipmentInWarehouse = 127,
 
             /// <summary>
             /// Enum ShipmentIsACopy for value: shipment_is_a_copy
             /// </summary>
-            ShipmentIsACopy = 126,
+            ShipmentIsACopy = 128,
 
             /// <summary>
             /// Enum SimulationInProgress for value: simulation_in_progress
             /// </summary>
-            SimulationInProgress = 127,
+            SimulationInProgress = 129,
 
             /// <summary>
             /// Enum SimulationRateLimited for value: simulation_rate_limited
             /// </summary>
-            SimulationRateLimited = 128,
+            SimulationRateLimited = 130,
 
             /// <summary>
             /// Enum SuggestionDismissed for value: suggestion_dismissed
             /// </summary>
-            SuggestionDismissed = 129,
+            SuggestionDismissed = 131,
 
             /// <summary>
             /// Enum TokenExpired for value: token_expired
             /// </summary>
-            TokenExpired = 130,
+            TokenExpired = 132,
 
             /// <summary>
             /// Enum TooManyPendingPacks for value: too_many_pending_packs
             /// </summary>
-            TooManyPendingPacks = 131,
+            TooManyPendingPacks = 133,
 
             /// <summary>
             /// Enum UnknownCategory for value: unknown_category
             /// </summary>
-            UnknownCategory = 132,
+            UnknownCategory = 134,
 
             /// <summary>
             /// Enum UnknownFiguresVersion for value: unknown_figures_version
             /// </summary>
-            UnknownFiguresVersion = 133,
+            UnknownFiguresVersion = 135,
 
             /// <summary>
             /// Enum UnknownParameter for value: unknown_parameter
             /// </summary>
-            UnknownParameter = 134,
+            UnknownParameter = 136,
 
             /// <summary>
             /// Enum UnknownPort for value: unknown_port
             /// </summary>
-            UnknownPort = 135,
+            UnknownPort = 137,
 
             /// <summary>
             /// Enum UnknownSupplier for value: unknown_supplier
             /// </summary>
-            UnknownSupplier = 136,
+            UnknownSupplier = 138,
 
             /// <summary>
             /// Enum UnreadableGoodsReceipt for value: unreadable_goods_receipt
             /// </summary>
-            UnreadableGoodsReceipt = 137,
+            UnreadableGoodsReceipt = 139,
 
             /// <summary>
             /// Enum UnsupportedFileType for value: unsupported_file_type
             /// </summary>
-            UnsupportedFileType = 138,
+            UnsupportedFileType = 140,
 
             /// <summary>
             /// Enum UseTransportReferenceEndpoint for value: use_transport_reference_endpoint
             /// </summary>
-            UseTransportReferenceEndpoint = 139,
+            UseTransportReferenceEndpoint = 141,
 
             /// <summary>
             /// Enum VesselRateLimited for value: vessel_rate_limited
             /// </summary>
-            VesselRateLimited = 140,
+            VesselRateLimited = 142,
 
             /// <summary>
             /// Enum WarehouseArchived for value: warehouse_archived
             /// </summary>
-            WarehouseArchived = 141,
+            WarehouseArchived = 143,
 
             /// <summary>
             /// Enum WebhookEndpointDisabled for value: webhook_endpoint_disabled
             /// </summary>
-            WebhookEndpointDisabled = 142,
+            WebhookEndpointDisabled = 144,
 
             /// <summary>
             /// Enum WebhookRateLimited for value: webhook_rate_limited
             /// </summary>
-            WebhookRateLimited = 143,
+            WebhookRateLimited = 145,
 
             /// <summary>
             /// Enum WouldMerge for value: would_merge
             /// </summary>
-            WouldMerge = 144,
+            WouldMerge = 146,
 
             /// <summary>
             /// Enum UnknownDefaultOpenApi for value: unknown_default_open_api
             /// </summary>
-            UnknownDefaultOpenApi = 145
+            UnknownDefaultOpenApi = 147
         }
 
         /// <summary>
@@ -932,6 +942,9 @@ namespace Trackberry.Model
 
             if (value.Equals("already_requested"))
                 return CodeEnum.AlreadyRequested;
+
+            if (value.Equals("already_reserved"))
+                return CodeEnum.AlreadyReserved;
 
             if (value.Equals("already_running"))
                 return CodeEnum.AlreadyRunning;
@@ -1265,6 +1278,9 @@ namespace Trackberry.Model
 
             if (value.Equals("refresh_too_soon"))
                 return CodeEnum.RefreshTooSoon;
+
+            if (value.Equals("reservation_ended"))
+                return CodeEnum.ReservationEnded;
 
             if (value.Equals("resource_missing"))
                 return CodeEnum.ResourceMissing;
@@ -1379,6 +1395,9 @@ namespace Trackberry.Model
             if (value.Equals("already_requested"))
                 return CodeEnum.AlreadyRequested;
 
+            if (value.Equals("already_reserved"))
+                return CodeEnum.AlreadyReserved;
+
             if (value.Equals("already_running"))
                 return CodeEnum.AlreadyRunning;
 
@@ -1712,6 +1731,9 @@ namespace Trackberry.Model
             if (value.Equals("refresh_too_soon"))
                 return CodeEnum.RefreshTooSoon;
 
+            if (value.Equals("reservation_ended"))
+                return CodeEnum.ReservationEnded;
+
             if (value.Equals("resource_missing"))
                 return CodeEnum.ResourceMissing;
 
@@ -1825,6 +1847,9 @@ namespace Trackberry.Model
 
             if (value == CodeEnum.AlreadyRequested)
                 return "already_requested";
+
+            if (value == CodeEnum.AlreadyReserved)
+                return "already_reserved";
 
             if (value == CodeEnum.AlreadyRunning)
                 return "already_running";
@@ -2158,6 +2183,9 @@ namespace Trackberry.Model
 
             if (value == CodeEnum.RefreshTooSoon)
                 return "refresh_too_soon";
+
+            if (value == CodeEnum.ReservationEnded)
+                return "reservation_ended";
 
             if (value == CodeEnum.ResourceMissing)
                 return "resource_missing";

@@ -45,6 +45,8 @@ await foreach (var shipment in trackberry.ListAllAsync((after, ct) => trackberry
 
 The client has one property per section of the API reference: `Shipments`, `ShipmentActions`, `Documents`, `Companies`, `AlertsAndChecks`, `FreeTime`, `PackingLines`, `Webhooks` and so on. Each method returns the generated response; read the object with `.Ok()` (or `.Created()` for an answer that is a 201). Optional arguments are named and can be left out. Create one `TrackberryClient` and reuse it: it is thread-safe.
 
+If the import runs in more than one place, reserve the shipment first with `ShipmentActions.ReserveShipmentForErpAsync(id, new ReserveShipmentForErpRequest("OFFICE-PC-2"))`. Only the caller that gets an answer enters the shipment; the others get an `InvalidRequestException` with the code `already_reserved`. Send the reservation's id as `ReservationId` with the export, or call `ReleaseErpReservationAsync` when the ERP does not have the shipment. A reservation does not run out.
+
 [`examples/ErpPolling`](examples/ErpPolling/Program.cs) is the loop above as a program. [`examples/ErpWorker`](examples/ErpWorker/README.md) is the same loop done properly: a worker that keeps its place between runs, handles every case (changes after the import, validation errors, shipments not ready yet, outages) and keeps dates up to date, ready to copy and run against a sandbox.
 
 ### Options

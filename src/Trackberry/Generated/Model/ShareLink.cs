@@ -36,6 +36,7 @@ namespace Trackberry.Model
         /// <param name="object">Always &#x60;share_link&#x60;.</param>
         /// <param name="id">The customer link id.</param>
         /// <param name="shipmentId">The shipment the link opens.</param>
+        /// <param name="audience">Who the link is for. A &#x60;trucker&#x60; link also shows the warehouse&#39;s address, receiving hours and delivery instructions, and lists no documents. Trucker links are made in Trackberry; the API makes customer links.</param>
         /// <param name="customerReference">The customer&#39;s own reference for the order, as shown to the customer.</param>
         /// <param name="active">False once the link has been revoked.</param>
         /// <param name="createdAt">When the link was created.</param>
@@ -44,11 +45,12 @@ namespace Trackberry.Model
         /// <param name="automation">automation</param>
         /// <param name="revokedAt">When the link was revoked. Null while it is active.</param>
         [JsonConstructor]
-        public ShareLink(ObjectEnum @object, string id, string shipmentId, string customerReference, bool active, DateTimeOffset createdAt, string? label = default, string? url = default, ShareLinkAutomation? automation = default, DateTimeOffset? revokedAt = default)
+        public ShareLink(ObjectEnum @object, string id, string shipmentId, AudienceEnum audience, string customerReference, bool active, DateTimeOffset createdAt, string? label = default, string? url = default, ShareLinkAutomation? automation = default, DateTimeOffset? revokedAt = default)
         {
             Object = @object;
             Id = id;
             ShipmentId = shipmentId;
+            Audience = audience;
             CustomerReference = customerReference;
             Active = active;
             CreatedAt = createdAt;
@@ -138,6 +140,96 @@ namespace Trackberry.Model
         public ObjectEnum Object { get; set; }
 
         /// <summary>
+        /// Who the link is for. A &#x60;trucker&#x60; link also shows the warehouse&#39;s address, receiving hours and delivery instructions, and lists no documents. Trucker links are made in Trackberry; the API makes customer links.
+        /// </summary>
+        /// <value>Who the link is for. A &#x60;trucker&#x60; link also shows the warehouse&#39;s address, receiving hours and delivery instructions, and lists no documents. Trucker links are made in Trackberry; the API makes customer links.</value>
+        public enum AudienceEnum
+        {
+            /// <summary>
+            /// Enum Customer for value: customer
+            /// </summary>
+            Customer = 1,
+
+            /// <summary>
+            /// Enum Trucker for value: trucker
+            /// </summary>
+            Trucker = 2,
+
+            /// <summary>
+            /// Enum UnknownDefaultOpenApi for value: unknown_default_open_api
+            /// </summary>
+            UnknownDefaultOpenApi = 3
+        }
+
+        /// <summary>
+        /// Returns a <see cref="AudienceEnum"/>
+        /// </summary>
+        /// <param name="value"></param>
+        /// <returns></returns>
+        /// <exception cref="NotImplementedException"></exception>
+        public static AudienceEnum AudienceEnumFromString(string value)
+        {
+            if (value.Equals("customer"))
+                return AudienceEnum.Customer;
+
+            if (value.Equals("trucker"))
+                return AudienceEnum.Trucker;
+
+            if (value.Equals("unknown_default_open_api"))
+                return AudienceEnum.UnknownDefaultOpenApi;
+
+            // Unknown values map to the unknown default member
+            return AudienceEnum.UnknownDefaultOpenApi;
+        }
+
+        /// <summary>
+        /// Returns a <see cref="AudienceEnum"/>
+        /// </summary>
+        /// <param name="value"></param>
+        /// <returns></returns>
+        public static AudienceEnum? AudienceEnumFromStringOrDefault(string value)
+        {
+            if (value.Equals("customer"))
+                return AudienceEnum.Customer;
+
+            if (value.Equals("trucker"))
+                return AudienceEnum.Trucker;
+
+            if (value.Equals("unknown_default_open_api"))
+                return AudienceEnum.UnknownDefaultOpenApi;
+
+            // Unknown values map to the unknown default member
+            return AudienceEnum.UnknownDefaultOpenApi;
+        }
+
+        /// <summary>
+        /// Converts the <see cref="AudienceEnum"/> to the json value
+        /// </summary>
+        /// <param name="value"></param>
+        /// <returns></returns>
+        /// <exception cref="NotImplementedException"></exception>
+        public static string AudienceEnumToJsonValue(AudienceEnum value)
+        {
+            if (value == AudienceEnum.Customer)
+                return "customer";
+
+            if (value == AudienceEnum.Trucker)
+                return "trucker";
+
+            if (value == AudienceEnum.UnknownDefaultOpenApi)
+                return "unknown_default_open_api";
+
+            throw new NotImplementedException($"Value could not be handled: '{value}'");
+        }
+
+        /// <summary>
+        /// Who the link is for. A &#x60;trucker&#x60; link also shows the warehouse&#39;s address, receiving hours and delivery instructions, and lists no documents. Trucker links are made in Trackberry; the API makes customer links.
+        /// </summary>
+        /// <value>Who the link is for. A &#x60;trucker&#x60; link also shows the warehouse&#39;s address, receiving hours and delivery instructions, and lists no documents. Trucker links are made in Trackberry; the API makes customer links.</value>
+        [JsonPropertyName("audience")]
+        public AudienceEnum Audience { get; set; }
+
+        /// <summary>
         /// The customer link id.
         /// </summary>
         /// <value>The customer link id.</value>
@@ -216,6 +308,7 @@ namespace Trackberry.Model
             sb.Append("  Object: ").Append(Object).Append("\n");
             sb.Append("  Id: ").Append(Id).Append("\n");
             sb.Append("  ShipmentId: ").Append(ShipmentId).Append("\n");
+            sb.Append("  Audience: ").Append(Audience).Append("\n");
             sb.Append("  CustomerReference: ").Append(CustomerReference).Append("\n");
             sb.Append("  Active: ").Append(Active).Append("\n");
             sb.Append("  CreatedAt: ").Append(CreatedAt).Append("\n");
@@ -264,6 +357,7 @@ namespace Trackberry.Model
             Option<ShareLink.ObjectEnum?> varObject = default;
             Option<string?> id = default;
             Option<string?> shipmentId = default;
+            Option<ShareLink.AudienceEnum?> audience = default;
             Option<string?> customerReference = default;
             Option<bool?> active = default;
             Option<DateTimeOffset?> createdAt = default;
@@ -303,6 +397,16 @@ namespace Trackberry.Model
                         case "shipment_id":
                             shipmentId = new Option<string?>(utf8JsonReader.GetString()!);
                             break;
+                        case "audience":
+                            string? audienceRawValue = utf8JsonReader.GetString();
+                            if (audienceRawValue != null)
+                            {
+                                ShareLink.AudienceEnum? audienceValue = ShareLink.AudienceEnumFromStringOrDefault(audienceRawValue);
+                                if (audienceValue == null)
+                                    throw new JsonException();
+                                audience = new Option<ShareLink.AudienceEnum?>(audienceValue);
+                            }
+                            break;
                         case "customer_reference":
                             customerReference = new Option<string?>(utf8JsonReader.GetString()!);
                             break;
@@ -339,6 +443,9 @@ namespace Trackberry.Model
             if (!shipmentId.IsSet)
                 throw new JsonException("Property is required for class ShareLink: shipment_id.");
 
+            if (!audience.IsSet)
+                throw new JsonException("Property is required for class ShareLink: audience.");
+
             if (!customerReference.IsSet)
                 throw new JsonException("Property is required for class ShareLink: customer_reference.");
 
@@ -369,6 +476,9 @@ namespace Trackberry.Model
             if (shipmentId.IsSet && shipmentId.Value == null)
                 throw new JsonException("Property is not nullable for class ShareLink: shipment_id.");
 
+            if (audience.IsSet && audience.Value == null)
+                throw new JsonException("Property is not nullable for class ShareLink: audience.");
+
             if (customerReference.IsSet && customerReference.Value == null)
                 throw new JsonException("Property is not nullable for class ShareLink: customer_reference.");
 
@@ -378,7 +488,7 @@ namespace Trackberry.Model
             if (createdAt.IsSet && createdAt.Value == null)
                 throw new JsonException("Property is not nullable for class ShareLink: created_at.");
 
-            return new ShareLink(varObject.Value!.Value!, id.Value!, shipmentId.Value!, customerReference.Value!, active.Value!.Value!, createdAt.Value!.Value!, label.Value!, url.Value!, automation.Value!, revokedAt.Value!);
+            return new ShareLink(varObject.Value!.Value!, id.Value!, shipmentId.Value!, audience.Value!.Value!, customerReference.Value!, active.Value!.Value!, createdAt.Value!.Value!, label.Value!, url.Value!, automation.Value!, revokedAt.Value!);
         }
 
         /// <summary>
@@ -409,6 +519,8 @@ namespace Trackberry.Model
 
             writer.WriteString("shipment_id", shareLink.ShipmentId);
 
+            var audienceRawValue = ShareLink.AudienceEnumToJsonValue(shareLink.Audience);
+            writer.WriteString("audience", audienceRawValue);
             writer.WriteString("customer_reference", shareLink.CustomerReference);
 
             writer.WriteBoolean("active", shareLink.Active);

@@ -26,7 +26,7 @@ using Trackberry.Client;
 namespace Trackberry.Model
 {
     /// <summary>
-    /// The importer&#39;s own site, where containers are delivered. It exists so the dates Trackberry promises skip the days nobody is there to receive the goods. Opening hours are not recorded, only the weekdays it opens.
+    /// The importer&#39;s own site, where containers are delivered. It exists so the dates Trackberry promises skip the days nobody is there to receive the goods.
     /// </summary>
     public partial class Warehouse
     {
@@ -40,6 +40,10 @@ namespace Trackberry.Model
         /// <param name="openDays">The weekdays it receives containers, in week order. Closures can still shut or open single days.</param>
         /// <param name="effectiveHolidayRegion">Whose public holidays count at this warehouse: the chosen &#x60;holiday_region&#x60;, else the region found from the address, else the country code.</param>
         /// <param name="truckersCollectOnSaturday">Whether the truckers who collect for this warehouse work on Saturdays. Off by default: trucking stops at the weekend, so a Saturday counts as usable only when the warehouse is open on it and this is true. Warehouses that were open on Saturday before this setting existed have it on.</param>
+        /// <param name="effectiveTimezone">The time zone &#x60;receiving_windows&#x60; are in, the chosen &#x60;timezone&#x60;, else the one its address is in, else &#x60;UTC&#x60;.</param>
+        /// <param name="receivingWindows">The hours trucks are received, by weekday (&#x60;mon&#x60; to &#x60;sun&#x60;), in &#x60;effective_timezone&#x60;. Each window is a pair of times, from and to. The end of a day&#39;s last window is the cut-off, and a truck arriving later counts as the next usable day. A weekday that is missing has no hours on record; whether it is open is in &#x60;open_days&#x60;.</param>
+        /// <param name="transitTimes">How many usable days a container takes from a port to this warehouse, one entry per port that has its own. Any other port takes the organization&#39;s setting.</param>
+        /// <param name="deliveryInstructions">deliveryInstructions</param>
         /// <param name="located">Whether the address was found on the map. The coordinates themselves are not exposed.</param>
         /// <param name="default">Whether this is the organization&#39;s default warehouse, the one dates are counted for.</param>
         /// <param name="archived">Whether the warehouse has been retired. Archived warehouses are listed only on request.</param>
@@ -47,9 +51,12 @@ namespace Trackberry.Model
         /// <param name="postalCode">Postal code. Null when not entered.</param>
         /// <param name="city">City. Null when not entered.</param>
         /// <param name="holidayRegion">The public-holiday region someone chose for this warehouse, such as &#x60;DE-BY&#x60;. Null when none was chosen.</param>
+        /// <param name="timezone">The IANA time zone someone chose for this warehouse, such as &#x60;Europe/Berlin&#x60;. Null when none was chosen.</param>
+        /// <param name="unloadingMode">&#x60;live&#x60; when the truck waits and takes the empty back the same day, &#x60;drop&#x60; when the container is left and the empty collected later. Null when not set.</param>
+        /// <param name="emptyCollectionDays">With &#x60;drop&#x60;, the usable days until the empty is collected. Null otherwise.</param>
         /// <param name="erpCode">The warehouse&#39;s code in the organization&#39;s ERP. Null when none was set.</param>
         [JsonConstructor]
-        public Warehouse(ObjectEnum @object, string id, string name, string countryCode, List<Warehouse.OpenDaysEnum> openDays, string effectiveHolidayRegion, bool truckersCollectOnSaturday, bool located, bool @default, bool archived, string? street = default, string? postalCode = default, string? city = default, string? holidayRegion = default, string? erpCode = default)
+        public Warehouse(ObjectEnum @object, string id, string name, string countryCode, List<Warehouse.OpenDaysEnum> openDays, string effectiveHolidayRegion, bool truckersCollectOnSaturday, string effectiveTimezone, Dictionary<string, List<List<string>>> receivingWindows, List<WarehouseTransitTimesInner> transitTimes, WarehouseDeliveryInstructions deliveryInstructions, bool located, bool @default, bool archived, string? street = default, string? postalCode = default, string? city = default, string? holidayRegion = default, string? timezone = default, UnloadingModeEnum? unloadingMode = default, int? emptyCollectionDays = default, string? erpCode = default)
         {
             Object = @object;
             Id = id;
@@ -58,6 +65,10 @@ namespace Trackberry.Model
             OpenDays = openDays;
             EffectiveHolidayRegion = effectiveHolidayRegion;
             TruckersCollectOnSaturday = truckersCollectOnSaturday;
+            EffectiveTimezone = effectiveTimezone;
+            ReceivingWindows = receivingWindows;
+            TransitTimes = transitTimes;
+            DeliveryInstructions = deliveryInstructions;
             Located = located;
             Default = @default;
             Archived = archived;
@@ -65,6 +76,9 @@ namespace Trackberry.Model
             PostalCode = postalCode;
             City = city;
             HolidayRegion = holidayRegion;
+            Timezone = timezone;
+            UnloadingMode = unloadingMode;
+            EmptyCollectionDays = emptyCollectionDays;
             ErpCode = erpCode;
             OnCreated();
         }
@@ -300,6 +314,99 @@ namespace Trackberry.Model
         }
 
         /// <summary>
+        /// &#x60;live&#x60; when the truck waits and takes the empty back the same day, &#x60;drop&#x60; when the container is left and the empty collected later. Null when not set.
+        /// </summary>
+        /// <value>&#x60;live&#x60; when the truck waits and takes the empty back the same day, &#x60;drop&#x60; when the container is left and the empty collected later. Null when not set.</value>
+        public enum UnloadingModeEnum
+        {
+            /// <summary>
+            /// Enum Live for value: live
+            /// </summary>
+            Live = 1,
+
+            /// <summary>
+            /// Enum Drop for value: drop
+            /// </summary>
+            Drop = 2,
+
+            /// <summary>
+            /// Enum UnknownDefaultOpenApi for value: unknown_default_open_api
+            /// </summary>
+            UnknownDefaultOpenApi = 3
+        }
+
+        /// <summary>
+        /// Returns a <see cref="UnloadingModeEnum"/>
+        /// </summary>
+        /// <param name="value"></param>
+        /// <returns></returns>
+        /// <exception cref="NotImplementedException"></exception>
+        public static UnloadingModeEnum UnloadingModeEnumFromString(string value)
+        {
+            if (value.Equals("live"))
+                return UnloadingModeEnum.Live;
+
+            if (value.Equals("drop"))
+                return UnloadingModeEnum.Drop;
+
+            if (value.Equals("unknown_default_open_api"))
+                return UnloadingModeEnum.UnknownDefaultOpenApi;
+
+            // Unknown values map to the unknown default member
+            return UnloadingModeEnum.UnknownDefaultOpenApi;
+        }
+
+        /// <summary>
+        /// Returns a <see cref="UnloadingModeEnum"/>
+        /// </summary>
+        /// <param name="value"></param>
+        /// <returns></returns>
+        public static UnloadingModeEnum? UnloadingModeEnumFromStringOrDefault(string value)
+        {
+            if (value.Equals("live"))
+                return UnloadingModeEnum.Live;
+
+            if (value.Equals("drop"))
+                return UnloadingModeEnum.Drop;
+
+            if (value.Equals("unknown_default_open_api"))
+                return UnloadingModeEnum.UnknownDefaultOpenApi;
+
+            // Unknown values map to the unknown default member
+            return UnloadingModeEnum.UnknownDefaultOpenApi;
+        }
+
+        /// <summary>
+        /// Converts the <see cref="UnloadingModeEnum"/> to the json value
+        /// </summary>
+        /// <param name="value"></param>
+        /// <returns></returns>
+        /// <exception cref="NotImplementedException"></exception>
+        public static string? UnloadingModeEnumToJsonValue(UnloadingModeEnum? value)
+        {
+            if (value == null)
+                return null;
+
+            if (value == UnloadingModeEnum.Live)
+                return "live";
+
+            if (value == UnloadingModeEnum.Drop)
+                return "drop";
+
+            if (value == UnloadingModeEnum.UnknownDefaultOpenApi)
+                return "unknown_default_open_api";
+
+            throw new NotImplementedException($"Value could not be handled: '{value}'");
+        }
+
+        /// <summary>
+        /// &#x60;live&#x60; when the truck waits and takes the empty back the same day, &#x60;drop&#x60; when the container is left and the empty collected later. Null when not set.
+        /// </summary>
+        /// <value>&#x60;live&#x60; when the truck waits and takes the empty back the same day, &#x60;drop&#x60; when the container is left and the empty collected later. Null when not set.</value>
+        [JsonPropertyName("unloading_mode")]
+        public UnloadingModeEnum? UnloadingMode { get; set; }
+
+        /// <summary>
         /// The warehouse id.
         /// </summary>
         /// <value>The warehouse id.</value>
@@ -340,6 +447,33 @@ namespace Trackberry.Model
         /// <value>Whether the truckers who collect for this warehouse work on Saturdays. Off by default: trucking stops at the weekend, so a Saturday counts as usable only when the warehouse is open on it and this is true. Warehouses that were open on Saturday before this setting existed have it on.</value>
         [JsonPropertyName("truckers_collect_on_saturday")]
         public bool TruckersCollectOnSaturday { get; set; }
+
+        /// <summary>
+        /// The time zone &#x60;receiving_windows&#x60; are in, the chosen &#x60;timezone&#x60;, else the one its address is in, else &#x60;UTC&#x60;.
+        /// </summary>
+        /// <value>The time zone &#x60;receiving_windows&#x60; are in, the chosen &#x60;timezone&#x60;, else the one its address is in, else &#x60;UTC&#x60;.</value>
+        [JsonPropertyName("effective_timezone")]
+        public string EffectiveTimezone { get; set; }
+
+        /// <summary>
+        /// The hours trucks are received, by weekday (&#x60;mon&#x60; to &#x60;sun&#x60;), in &#x60;effective_timezone&#x60;. Each window is a pair of times, from and to. The end of a day&#39;s last window is the cut-off, and a truck arriving later counts as the next usable day. A weekday that is missing has no hours on record; whether it is open is in &#x60;open_days&#x60;.
+        /// </summary>
+        /// <value>The hours trucks are received, by weekday (&#x60;mon&#x60; to &#x60;sun&#x60;), in &#x60;effective_timezone&#x60;. Each window is a pair of times, from and to. The end of a day&#39;s last window is the cut-off, and a truck arriving later counts as the next usable day. A weekday that is missing has no hours on record; whether it is open is in &#x60;open_days&#x60;.</value>
+        [JsonPropertyName("receiving_windows")]
+        public Dictionary<string, List<List<string>>> ReceivingWindows { get; set; }
+
+        /// <summary>
+        /// How many usable days a container takes from a port to this warehouse, one entry per port that has its own. Any other port takes the organization&#39;s setting.
+        /// </summary>
+        /// <value>How many usable days a container takes from a port to this warehouse, one entry per port that has its own. Any other port takes the organization&#39;s setting.</value>
+        [JsonPropertyName("transit_times")]
+        public List<WarehouseTransitTimesInner> TransitTimes { get; set; }
+
+        /// <summary>
+        /// Gets or Sets DeliveryInstructions
+        /// </summary>
+        [JsonPropertyName("delivery_instructions")]
+        public WarehouseDeliveryInstructions DeliveryInstructions { get; set; }
 
         /// <summary>
         /// Whether the address was found on the map. The coordinates themselves are not exposed.
@@ -391,6 +525,20 @@ namespace Trackberry.Model
         public string? HolidayRegion { get; set; }
 
         /// <summary>
+        /// The IANA time zone someone chose for this warehouse, such as &#x60;Europe/Berlin&#x60;. Null when none was chosen.
+        /// </summary>
+        /// <value>The IANA time zone someone chose for this warehouse, such as &#x60;Europe/Berlin&#x60;. Null when none was chosen.</value>
+        [JsonPropertyName("timezone")]
+        public string? Timezone { get; set; }
+
+        /// <summary>
+        /// With &#x60;drop&#x60;, the usable days until the empty is collected. Null otherwise.
+        /// </summary>
+        /// <value>With &#x60;drop&#x60;, the usable days until the empty is collected. Null otherwise.</value>
+        [JsonPropertyName("empty_collection_days")]
+        public int? EmptyCollectionDays { get; set; }
+
+        /// <summary>
         /// The warehouse&#39;s code in the organization&#39;s ERP. Null when none was set.
         /// </summary>
         /// <value>The warehouse&#39;s code in the organization&#39;s ERP. Null when none was set.</value>
@@ -418,6 +566,10 @@ namespace Trackberry.Model
             sb.Append("  OpenDays: ").Append(OpenDays).Append("\n");
             sb.Append("  EffectiveHolidayRegion: ").Append(EffectiveHolidayRegion).Append("\n");
             sb.Append("  TruckersCollectOnSaturday: ").Append(TruckersCollectOnSaturday).Append("\n");
+            sb.Append("  EffectiveTimezone: ").Append(EffectiveTimezone).Append("\n");
+            sb.Append("  ReceivingWindows: ").Append(ReceivingWindows).Append("\n");
+            sb.Append("  TransitTimes: ").Append(TransitTimes).Append("\n");
+            sb.Append("  DeliveryInstructions: ").Append(DeliveryInstructions).Append("\n");
             sb.Append("  Located: ").Append(Located).Append("\n");
             sb.Append("  Default: ").Append(Default).Append("\n");
             sb.Append("  Archived: ").Append(Archived).Append("\n");
@@ -425,6 +577,9 @@ namespace Trackberry.Model
             sb.Append("  PostalCode: ").Append(PostalCode).Append("\n");
             sb.Append("  City: ").Append(City).Append("\n");
             sb.Append("  HolidayRegion: ").Append(HolidayRegion).Append("\n");
+            sb.Append("  Timezone: ").Append(Timezone).Append("\n");
+            sb.Append("  UnloadingMode: ").Append(UnloadingMode).Append("\n");
+            sb.Append("  EmptyCollectionDays: ").Append(EmptyCollectionDays).Append("\n");
             sb.Append("  ErpCode: ").Append(ErpCode).Append("\n");
             sb.Append("  AdditionalProperties: ").Append(AdditionalProperties).Append("\n");
             sb.Append("}\n");
@@ -471,6 +626,10 @@ namespace Trackberry.Model
             Option<List<Warehouse.OpenDaysEnum>?> openDays = default;
             Option<string?> effectiveHolidayRegion = default;
             Option<bool?> truckersCollectOnSaturday = default;
+            Option<string?> effectiveTimezone = default;
+            Option<Dictionary<string, List<List<string>>>?> receivingWindows = default;
+            Option<List<WarehouseTransitTimesInner>?> transitTimes = default;
+            Option<WarehouseDeliveryInstructions?> deliveryInstructions = default;
             Option<bool?> located = default;
             Option<bool?> varDefault = default;
             Option<bool?> archived = default;
@@ -478,6 +637,9 @@ namespace Trackberry.Model
             Option<string?> postalCode = default;
             Option<string?> city = default;
             Option<string?> holidayRegion = default;
+            Option<string?> timezone = default;
+            Option<Warehouse.UnloadingModeEnum?> unloadingMode = default;
+            Option<int?> emptyCollectionDays = default;
             Option<string?> erpCode = default;
 
             while (utf8JsonReader.Read())
@@ -523,6 +685,18 @@ namespace Trackberry.Model
                         case "truckers_collect_on_saturday":
                             truckersCollectOnSaturday = new Option<bool?>(utf8JsonReader.TokenType == JsonTokenType.Null ? (bool?)null : utf8JsonReader.GetBoolean());
                             break;
+                        case "effective_timezone":
+                            effectiveTimezone = new Option<string?>(utf8JsonReader.GetString()!);
+                            break;
+                        case "receiving_windows":
+                            receivingWindows = new Option<Dictionary<string, List<List<string>>>?>(JsonSerializer.Deserialize<Dictionary<string, List<List<string>>>>(ref utf8JsonReader, jsonSerializerOptions)!);
+                            break;
+                        case "transit_times":
+                            transitTimes = new Option<List<WarehouseTransitTimesInner>?>(JsonSerializer.Deserialize<List<WarehouseTransitTimesInner>>(ref utf8JsonReader, jsonSerializerOptions)!);
+                            break;
+                        case "delivery_instructions":
+                            deliveryInstructions = new Option<WarehouseDeliveryInstructions?>(JsonSerializer.Deserialize<WarehouseDeliveryInstructions>(ref utf8JsonReader, jsonSerializerOptions)!);
+                            break;
                         case "located":
                             located = new Option<bool?>(utf8JsonReader.TokenType == JsonTokenType.Null ? (bool?)null : utf8JsonReader.GetBoolean());
                             break;
@@ -543,6 +717,24 @@ namespace Trackberry.Model
                             break;
                         case "holiday_region":
                             holidayRegion = new Option<string?>(utf8JsonReader.GetString());
+                            break;
+                        case "timezone":
+                            timezone = new Option<string?>(utf8JsonReader.GetString());
+                            break;
+                        case "unloading_mode":
+                            string? unloadingModeRawValue = utf8JsonReader.GetString();
+                            if (unloadingModeRawValue == null)
+                                unloadingMode = new Option<Warehouse.UnloadingModeEnum?>(null);
+                            else
+                            {
+                                Warehouse.UnloadingModeEnum? unloadingModeValue = Warehouse.UnloadingModeEnumFromStringOrDefault(unloadingModeRawValue);
+                                if (unloadingModeValue == null)
+                                    throw new JsonException();
+                                unloadingMode = new Option<Warehouse.UnloadingModeEnum?>(unloadingModeValue);
+                            }
+                            break;
+                        case "empty_collection_days":
+                            emptyCollectionDays = new Option<int?>(utf8JsonReader.TokenType == JsonTokenType.Null ? (int?)null : utf8JsonReader.GetInt32());
                             break;
                         case "erp_code":
                             erpCode = new Option<string?>(utf8JsonReader.GetString());
@@ -574,6 +766,18 @@ namespace Trackberry.Model
             if (!truckersCollectOnSaturday.IsSet)
                 throw new JsonException("Property is required for class Warehouse: truckers_collect_on_saturday.");
 
+            if (!effectiveTimezone.IsSet)
+                throw new JsonException("Property is required for class Warehouse: effective_timezone.");
+
+            if (!receivingWindows.IsSet)
+                throw new JsonException("Property is required for class Warehouse: receiving_windows.");
+
+            if (!transitTimes.IsSet)
+                throw new JsonException("Property is required for class Warehouse: transit_times.");
+
+            if (!deliveryInstructions.IsSet)
+                throw new JsonException("Property is required for class Warehouse: delivery_instructions.");
+
             if (!located.IsSet)
                 throw new JsonException("Property is required for class Warehouse: located.");
 
@@ -594,6 +798,15 @@ namespace Trackberry.Model
 
             if (!holidayRegion.IsSet)
                 throw new JsonException("Property is required for class Warehouse: holiday_region.");
+
+            if (!timezone.IsSet)
+                throw new JsonException("Property is required for class Warehouse: timezone.");
+
+            if (!unloadingMode.IsSet)
+                throw new JsonException("Property is required for class Warehouse: unloading_mode.");
+
+            if (!emptyCollectionDays.IsSet)
+                throw new JsonException("Property is required for class Warehouse: empty_collection_days.");
 
             if (!erpCode.IsSet)
                 throw new JsonException("Property is required for class Warehouse: erp_code.");
@@ -619,6 +832,18 @@ namespace Trackberry.Model
             if (truckersCollectOnSaturday.IsSet && truckersCollectOnSaturday.Value == null)
                 throw new JsonException("Property is not nullable for class Warehouse: truckers_collect_on_saturday.");
 
+            if (effectiveTimezone.IsSet && effectiveTimezone.Value == null)
+                throw new JsonException("Property is not nullable for class Warehouse: effective_timezone.");
+
+            if (receivingWindows.IsSet && receivingWindows.Value == null)
+                throw new JsonException("Property is not nullable for class Warehouse: receiving_windows.");
+
+            if (transitTimes.IsSet && transitTimes.Value == null)
+                throw new JsonException("Property is not nullable for class Warehouse: transit_times.");
+
+            if (deliveryInstructions.IsSet && deliveryInstructions.Value == null)
+                throw new JsonException("Property is not nullable for class Warehouse: delivery_instructions.");
+
             if (located.IsSet && located.Value == null)
                 throw new JsonException("Property is not nullable for class Warehouse: located.");
 
@@ -628,7 +853,7 @@ namespace Trackberry.Model
             if (archived.IsSet && archived.Value == null)
                 throw new JsonException("Property is not nullable for class Warehouse: archived.");
 
-            return new Warehouse(varObject.Value!.Value!, id.Value!, name.Value!, countryCode.Value!, openDays.Value!, effectiveHolidayRegion.Value!, truckersCollectOnSaturday.Value!.Value!, located.Value!.Value!, varDefault.Value!.Value!, archived.Value!.Value!, street.Value!, postalCode.Value!, city.Value!, holidayRegion.Value!, erpCode.Value!);
+            return new Warehouse(varObject.Value!.Value!, id.Value!, name.Value!, countryCode.Value!, openDays.Value!, effectiveHolidayRegion.Value!, truckersCollectOnSaturday.Value!.Value!, effectiveTimezone.Value!, receivingWindows.Value!, transitTimes.Value!, deliveryInstructions.Value!, located.Value!.Value!, varDefault.Value!.Value!, archived.Value!.Value!, street.Value!, postalCode.Value!, city.Value!, holidayRegion.Value!, timezone.Value!, unloadingMode.Value!, emptyCollectionDays.Value!, erpCode.Value!);
         }
 
         /// <summary>
@@ -667,6 +892,14 @@ namespace Trackberry.Model
 
             writer.WriteBoolean("truckers_collect_on_saturday", warehouse.TruckersCollectOnSaturday);
 
+            writer.WriteString("effective_timezone", warehouse.EffectiveTimezone);
+
+            writer.WritePropertyName("receiving_windows");
+            JsonSerializer.Serialize(writer, warehouse.ReceivingWindows, jsonSerializerOptions);
+            writer.WritePropertyName("transit_times");
+            JsonSerializer.Serialize(writer, warehouse.TransitTimes, jsonSerializerOptions);
+            writer.WritePropertyName("delivery_instructions");
+            JsonSerializer.Serialize(writer, warehouse.DeliveryInstructions, jsonSerializerOptions);
             writer.WriteBoolean("located", warehouse.Located);
 
             writer.WriteBoolean("default", warehouse.Default);
@@ -692,6 +925,24 @@ namespace Trackberry.Model
                 writer.WriteString("holiday_region", warehouse.HolidayRegion);
             else
                 writer.WriteNull("holiday_region");
+
+            if (warehouse.Timezone != null)
+                writer.WriteString("timezone", warehouse.Timezone);
+            else
+                writer.WriteNull("timezone");
+
+            if (warehouse.UnloadingMode == null)
+                writer.WriteNull("unloading_mode");
+            else
+            {
+                var unloadingModeRawValue = Warehouse.UnloadingModeEnumToJsonValue(warehouse.UnloadingMode!.Value);
+                writer.WriteString("unloading_mode", unloadingModeRawValue);
+            }
+
+            if (warehouse.EmptyCollectionDays != null)
+                writer.WriteNumber("empty_collection_days", warehouse.EmptyCollectionDays.Value);
+            else
+                writer.WriteNull("empty_collection_days");
 
             if (warehouse.ErpCode != null)
                 writer.WriteString("erp_code", warehouse.ErpCode);

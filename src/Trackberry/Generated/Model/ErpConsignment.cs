@@ -45,6 +45,7 @@ namespace Trackberry.Model
         /// <param name="lines">With &#x60;grouping&#x60; &#x60;pallet_lines&#x60;, one row per visible packing line (&#x60;ErpConsignmentLine&#x60;), ordered by container number, pallet number and the line&#39;s place on the pallet. With &#x60;grouped&#x60;, one row per group of identical pallet lines (&#x60;ErpConsignmentGroup&#x60;), in the order of each group&#39;s first line. Each row&#39;s &#x60;object&#x60; says which it is: &#x60;erp_consignment_line&#x60; or &#x60;erp_consignment_group&#x60;.</param>
         /// <param name="erpReference">The ERP&#39;s own reference for the shipment. Null when none is set.</param>
         /// <param name="exportedAt">When the shipment was last recorded as exported. Null when it never was.</param>
+        /// <param name="reservation">Who is entering the shipment in the ERP right now (&#x60;reserve_shipment_for_erp&#x60;). Null when nobody is. Not part of &#x60;figures_version&#x60;.</param>
         /// <param name="transportReference">The container, bill of lading or air waybill number the shipment is tracked by.</param>
         /// <param name="supplier">The shipment&#39;s supplier with the ERP code that applies to it, the same object &#x60;get_shipment&#x60; gives: the code chosen for the shipment, else the supplier&#39;s default. That code is part of &#x60;figures_version&#x60;, and a change to it since an export that recorded it is listed in &#x60;changes_since_export&#x60; as &#x60;supplier.erp_code&#x60;. In the header only, the same in both groupings. Null when the shipment has no supplier.</param>
         /// <param name="dealType">The shipment&#39;s deal type, as &#x60;get_shipment&#x60; gives it: its own, else the supplier&#39;s default, else the organization&#39;s. Only a &#x60;fixed_price&#x60; shipment carries prices: on each line, and in &#x60;supplier_invoices&#x60;. For &#x60;commission&#x60;, or null, every price is null and &#x60;supplier_invoices&#x60; is empty. Part of &#x60;figures_version&#x60;; a change since an export that recorded it is listed in &#x60;changes_since_export&#x60; as &#x60;deal_type&#x60;.</param>
@@ -52,7 +53,7 @@ namespace Trackberry.Model
         /// <param name="originCountry">The country the shipment comes from, as an ISO 3166-1 alpha-2 code such as &#x60;PE&#x60;, whatever the spelling or language its documents gave (\&quot;Peru\&quot;, \&quot;Perú\&quot;). Null when the shipment has no origin country or one Trackberry does not recognize as a country.</param>
         /// <param name="originCountryName">The English name of the &#x60;origin_country&#x60; code, such as &#x60;Peru&#x60; for &#x60;PE&#x60;. Always the code&#39;s name, never the text a document gave. Null when &#x60;origin_country&#x60; is null. For display only: match on &#x60;origin_country&#x60;, as a name may be reworded in a later release.</param>
         [JsonConstructor]
-        public ErpConsignment(ObjectEnum @object, string shipmentId, string reviewStatus, string figuresVersion, List<ErpConsignmentSupplierInvoicesInner> supplierInvoices, List<ErpConsignmentChangesSinceExportInner> changesSinceExport, List<ErpImportError> importErrors, List<ErpConsignmentWarningsInner> warnings, GroupingEnum grouping, List<ErpConsignmentLinesInner> lines, string? erpReference = default, DateTimeOffset? exportedAt = default, string? transportReference = default, ShipmentSupplier? supplier = default, DealTypeEnum? dealType = default, DealTypeSourceEnum? dealTypeSource = default, string? originCountry = default, string? originCountryName = default)
+        public ErpConsignment(ObjectEnum @object, string shipmentId, string reviewStatus, string figuresVersion, List<ErpConsignmentSupplierInvoicesInner> supplierInvoices, List<ErpConsignmentChangesSinceExportInner> changesSinceExport, List<ErpImportError> importErrors, List<ErpConsignmentWarningsInner> warnings, GroupingEnum grouping, List<ErpConsignmentLinesInner> lines, string? erpReference = default, DateTimeOffset? exportedAt = default, ErpReservation? reservation = default, string? transportReference = default, ShipmentSupplier? supplier = default, DealTypeEnum? dealType = default, DealTypeSourceEnum? dealTypeSource = default, string? originCountry = default, string? originCountryName = default)
         {
             Object = @object;
             ShipmentId = shipmentId;
@@ -66,6 +67,7 @@ namespace Trackberry.Model
             Lines = lines;
             ErpReference = erpReference;
             ExportedAt = exportedAt;
+            Reservation = reservation;
             TransportReference = transportReference;
             Supplier = supplier;
             DealType = dealType;
@@ -528,6 +530,13 @@ namespace Trackberry.Model
         public DateTimeOffset? ExportedAt { get; set; }
 
         /// <summary>
+        /// Who is entering the shipment in the ERP right now (&#x60;reserve_shipment_for_erp&#x60;). Null when nobody is. Not part of &#x60;figures_version&#x60;.
+        /// </summary>
+        /// <value>Who is entering the shipment in the ERP right now (&#x60;reserve_shipment_for_erp&#x60;). Null when nobody is. Not part of &#x60;figures_version&#x60;.</value>
+        [JsonPropertyName("reservation")]
+        public ErpReservation? Reservation { get; set; }
+
+        /// <summary>
         /// The container, bill of lading or air waybill number the shipment is tracked by.
         /// </summary>
         /// <value>The container, bill of lading or air waybill number the shipment is tracked by.</value>
@@ -581,6 +590,7 @@ namespace Trackberry.Model
             sb.Append("  Lines: ").Append(Lines).Append("\n");
             sb.Append("  ErpReference: ").Append(ErpReference).Append("\n");
             sb.Append("  ExportedAt: ").Append(ExportedAt).Append("\n");
+            sb.Append("  Reservation: ").Append(Reservation).Append("\n");
             sb.Append("  TransportReference: ").Append(TransportReference).Append("\n");
             sb.Append("  Supplier: ").Append(Supplier).Append("\n");
             sb.Append("  DealType: ").Append(DealType).Append("\n");
@@ -637,6 +647,7 @@ namespace Trackberry.Model
             Option<List<ErpConsignmentLinesInner>?> lines = default;
             Option<string?> erpReference = default;
             Option<DateTimeOffset?> exportedAt = default;
+            Option<ErpReservation?> reservation = default;
             Option<string?> transportReference = default;
             Option<ShipmentSupplier?> supplier = default;
             Option<ErpConsignment.DealTypeEnum?> dealType = default;
@@ -708,6 +719,9 @@ namespace Trackberry.Model
                             break;
                         case "exported_at":
                             exportedAt = new Option<DateTimeOffset?>(JsonSerializer.Deserialize<DateTimeOffset?>(ref utf8JsonReader, jsonSerializerOptions));
+                            break;
+                        case "reservation":
+                            reservation = new Option<ErpReservation?>(JsonSerializer.Deserialize<ErpReservation>(ref utf8JsonReader, jsonSerializerOptions));
                             break;
                         case "transport_reference":
                             transportReference = new Option<string?>(utf8JsonReader.GetString());
@@ -787,6 +801,9 @@ namespace Trackberry.Model
             if (!exportedAt.IsSet)
                 throw new JsonException("Property is required for class ErpConsignment: exported_at.");
 
+            if (!reservation.IsSet)
+                throw new JsonException("Property is required for class ErpConsignment: reservation.");
+
             if (!transportReference.IsSet)
                 throw new JsonException("Property is required for class ErpConsignment: transport_reference.");
 
@@ -835,7 +852,7 @@ namespace Trackberry.Model
             if (lines.IsSet && lines.Value == null)
                 throw new JsonException("Property is not nullable for class ErpConsignment: lines.");
 
-            return new ErpConsignment(varObject.Value!.Value!, shipmentId.Value!, reviewStatus.Value!, figuresVersion.Value!, supplierInvoices.Value!, changesSinceExport.Value!, importErrors.Value!, warnings.Value!, grouping.Value!.Value!, lines.Value!, erpReference.Value!, exportedAt.Value!, transportReference.Value!, supplier.Value!, dealType.Value!, dealTypeSource.Value!, originCountry.Value!, originCountryName.Value!);
+            return new ErpConsignment(varObject.Value!.Value!, shipmentId.Value!, reviewStatus.Value!, figuresVersion.Value!, supplierInvoices.Value!, changesSinceExport.Value!, importErrors.Value!, warnings.Value!, grouping.Value!.Value!, lines.Value!, erpReference.Value!, exportedAt.Value!, reservation.Value!, transportReference.Value!, supplier.Value!, dealType.Value!, dealTypeSource.Value!, originCountry.Value!, originCountryName.Value!);
         }
 
         /// <summary>
@@ -893,6 +910,13 @@ namespace Trackberry.Model
             else
                 writer.WriteNull("exported_at");
 
+            if (erpConsignment.Reservation != null)
+            {
+                writer.WritePropertyName("reservation");
+                JsonSerializer.Serialize(writer, erpConsignment.Reservation, jsonSerializerOptions);
+            }
+            else
+                writer.WriteNull("reservation");
             if (erpConsignment.TransportReference != null)
                 writer.WriteString("transport_reference", erpConsignment.TransportReference);
             else
