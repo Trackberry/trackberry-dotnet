@@ -304,7 +304,7 @@ namespace Trackberry.Api
         /// Record that the ERP imported a shipment
         /// </summary>
         /// <remarks>
-        /// Use this when an ERP integration has imported a shipment, to mark it exported as downloading the ERP file does in the app (the format shows as \&quot;API (ERP integration)\&quot;). Only a shipment that is &#x60;ready&#x60; or &#x60;changed_since_export&#x60; is recorded; one that is already &#x60;exported&#x60; is the same answer and records nothing, so a retry is safe. A shipment that still needs review is a 400 &#x60;erp_not_ready&#x60;, the message names what holds it back. When that is lines without article numbers, it also names the first of them by its &#x60;packing_line_id&#x60;, container, pallet and line, and how to fix it: map the line&#39;s article with &#x60;map_packing_line_article&#x60; (or, in an ERP sandbox, run the &#x60;sub_article_mapping&#x60; simulation). One that is &#x60;erp_failed&#x60; is recorded too when nothing else holds it back, and its open import errors are resolved as &#x60;imported&#x60;: the import went through after all. &#x60;figures_version&#x60; is required: the one &#x60;get_erp_consignment&#x60; gave with the figures the ERP imported (missing, a 400 &#x60;figures_version_required&#x60;). Trackberry records those figures as what the ERP holds. When they are still the shipment&#39;s, it becomes &#x60;exported&#x60; as described above. When they changed between the read and this call, the import is recorded all the same, since the ERP has its record, but the shipment is &#x60;changed_since_export&#x60; and &#x60;changes_since_export&#x60; lists what changed since the ERP&#39;s read: read the consignment again, apply the changes and record the export again with the new version. Sending that same older version again is the same answer. A version that &#x60;get_erp_consignment&#x60; never gave for this shipment, or last gave more than 30 days ago, is a 400 &#x60;unknown_figures_version&#x60; and nothing is recorded. The optional &#x60;erp_reference&#x60; is the ERP&#39;s own reference for the shipment; it is set as &#x60;PATCH /shipments/{id}&#x60; would, with its own audit entry, and a missing key leaves the reference alone. Any member who can write may record it. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_exported&#x60;, made through the API. Editing a shipment never marks it exported: only this does. Unlike the file downloads, it does not require a packing list or invoice lines.
+        /// Use this when an ERP integration has imported a shipment, to mark it exported as downloading the ERP file does in the app (the format shows as \&quot;API (ERP integration)\&quot;). Only a shipment that is &#x60;ready&#x60; or &#x60;changed_since_export&#x60; is recorded; one that is already &#x60;exported&#x60; is the same answer and records nothing, so a retry is safe. A shipment that still needs review is a 400 &#x60;erp_not_ready&#x60;, the message names what holds it back. When that is lines without article numbers, it also names the first of them by its &#x60;packing_line_id&#x60;, container, pallet and line, and how to fix it: map the line&#39;s article with &#x60;map_packing_line_article&#x60; (or, in an ERP sandbox, run the &#x60;sub_article_mapping&#x60; simulation). One that is &#x60;erp_failed&#x60; is recorded too when nothing else holds it back, and its open import errors are resolved as &#x60;imported&#x60;: the import went through after all. &#x60;figures_version&#x60; is required: the one &#x60;get_erp_consignment&#x60; gave with the figures the ERP imported (missing, a 400 &#x60;figures_version_required&#x60;). Trackberry records those figures as what the ERP holds. When they are still the shipment&#39;s, it becomes &#x60;exported&#x60; as described above. When they changed between the read and this call, the import is recorded all the same, since the ERP has its record, but the shipment is &#x60;changed_since_export&#x60; and &#x60;changes_since_export&#x60; lists what changed since the ERP&#39;s read: read the consignment again, apply the changes and record the export again with the new version. Sending that same older version again is the same answer. A version that &#x60;get_erp_consignment&#x60; never gave for this shipment, or last gave more than 30 days ago, is a 400 &#x60;unknown_figures_version&#x60; and nothing is recorded. The optional &#x60;erp_reference&#x60; is the ERP&#39;s own reference for the shipment; it is set as &#x60;PATCH /shipments/{id}&#x60; would, with its own audit entry, and a missing key leaves the reference alone. With &#x60;reservation_id&#x60;, your reservation of the shipment (&#x60;reserve_shipment_for_erp&#x60;) ends as &#x60;exported&#x60;; without it, or with one that is not open, no reservation changes and the import is recorded all the same. &#x60;reservation&#x60; in the answer is the one still open: when it is not yours, somebody else is entering the shipment too. Any member who can write may record it. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_exported&#x60;, made through the API. Editing a shipment never marks it exported: only this does. Unlike the file downloads, it does not require a packing list or invoice lines.
         /// </remarks>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="shipmentId">The shipment id (&#x60;shp_&#x60; prefix). An id from another organization, or with another prefix, is a 404.</param>
@@ -319,7 +319,7 @@ namespace Trackberry.Api
         /// Record that the ERP imported a shipment
         /// </summary>
         /// <remarks>
-        /// Use this when an ERP integration has imported a shipment, to mark it exported as downloading the ERP file does in the app (the format shows as \&quot;API (ERP integration)\&quot;). Only a shipment that is &#x60;ready&#x60; or &#x60;changed_since_export&#x60; is recorded; one that is already &#x60;exported&#x60; is the same answer and records nothing, so a retry is safe. A shipment that still needs review is a 400 &#x60;erp_not_ready&#x60;, the message names what holds it back. When that is lines without article numbers, it also names the first of them by its &#x60;packing_line_id&#x60;, container, pallet and line, and how to fix it: map the line&#39;s article with &#x60;map_packing_line_article&#x60; (or, in an ERP sandbox, run the &#x60;sub_article_mapping&#x60; simulation). One that is &#x60;erp_failed&#x60; is recorded too when nothing else holds it back, and its open import errors are resolved as &#x60;imported&#x60;: the import went through after all. &#x60;figures_version&#x60; is required: the one &#x60;get_erp_consignment&#x60; gave with the figures the ERP imported (missing, a 400 &#x60;figures_version_required&#x60;). Trackberry records those figures as what the ERP holds. When they are still the shipment&#39;s, it becomes &#x60;exported&#x60; as described above. When they changed between the read and this call, the import is recorded all the same, since the ERP has its record, but the shipment is &#x60;changed_since_export&#x60; and &#x60;changes_since_export&#x60; lists what changed since the ERP&#39;s read: read the consignment again, apply the changes and record the export again with the new version. Sending that same older version again is the same answer. A version that &#x60;get_erp_consignment&#x60; never gave for this shipment, or last gave more than 30 days ago, is a 400 &#x60;unknown_figures_version&#x60; and nothing is recorded. The optional &#x60;erp_reference&#x60; is the ERP&#39;s own reference for the shipment; it is set as &#x60;PATCH /shipments/{id}&#x60; would, with its own audit entry, and a missing key leaves the reference alone. Any member who can write may record it. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_exported&#x60;, made through the API. Editing a shipment never marks it exported: only this does. Unlike the file downloads, it does not require a packing list or invoice lines.
+        /// Use this when an ERP integration has imported a shipment, to mark it exported as downloading the ERP file does in the app (the format shows as \&quot;API (ERP integration)\&quot;). Only a shipment that is &#x60;ready&#x60; or &#x60;changed_since_export&#x60; is recorded; one that is already &#x60;exported&#x60; is the same answer and records nothing, so a retry is safe. A shipment that still needs review is a 400 &#x60;erp_not_ready&#x60;, the message names what holds it back. When that is lines without article numbers, it also names the first of them by its &#x60;packing_line_id&#x60;, container, pallet and line, and how to fix it: map the line&#39;s article with &#x60;map_packing_line_article&#x60; (or, in an ERP sandbox, run the &#x60;sub_article_mapping&#x60; simulation). One that is &#x60;erp_failed&#x60; is recorded too when nothing else holds it back, and its open import errors are resolved as &#x60;imported&#x60;: the import went through after all. &#x60;figures_version&#x60; is required: the one &#x60;get_erp_consignment&#x60; gave with the figures the ERP imported (missing, a 400 &#x60;figures_version_required&#x60;). Trackberry records those figures as what the ERP holds. When they are still the shipment&#39;s, it becomes &#x60;exported&#x60; as described above. When they changed between the read and this call, the import is recorded all the same, since the ERP has its record, but the shipment is &#x60;changed_since_export&#x60; and &#x60;changes_since_export&#x60; lists what changed since the ERP&#39;s read: read the consignment again, apply the changes and record the export again with the new version. Sending that same older version again is the same answer. A version that &#x60;get_erp_consignment&#x60; never gave for this shipment, or last gave more than 30 days ago, is a 400 &#x60;unknown_figures_version&#x60; and nothing is recorded. The optional &#x60;erp_reference&#x60; is the ERP&#39;s own reference for the shipment; it is set as &#x60;PATCH /shipments/{id}&#x60; would, with its own audit entry, and a missing key leaves the reference alone. With &#x60;reservation_id&#x60;, your reservation of the shipment (&#x60;reserve_shipment_for_erp&#x60;) ends as &#x60;exported&#x60;; without it, or with one that is not open, no reservation changes and the import is recorded all the same. &#x60;reservation&#x60; in the answer is the one still open: when it is not yours, somebody else is entering the shipment too. Any member who can write may record it. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_exported&#x60;, made through the API. Editing a shipment never marks it exported: only this does. Unlike the file downloads, it does not require a packing list or invoice lines.
         /// </remarks>
         /// <param name="shipmentId">The shipment id (&#x60;shp_&#x60; prefix). An id from another organization, or with another prefix, is a 404.</param>
         /// <param name="recordErpExportRequest"></param>
@@ -357,6 +357,35 @@ namespace Trackberry.Api
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IRefreshShipmentTrackingApiResponse"/>?&gt;</returns>
         Task<IRefreshShipmentTrackingApiResponse?> RefreshShipmentTrackingOrDefaultAsync(string shipmentId, Dictionary<string, Object> requestBody, Option<string> trackberryVersion = default, Option<string> idempotencyKey = default, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Release a shipment that was set aside for the ERP
+        /// </summary>
+        /// <remarks>
+        /// Use this when a shipment you reserved is not in the ERP and will not be entered now: the person cancelled, or the ERP refused it. Another caller can then reserve it. Do not use it when the ERP may have saved the record: look first, since releasing lets the shipment be entered again. After &#x60;record_erp_export&#x60; there is nothing to release. Safe to repeat: a reservation already released is the same answer, and one somebody else took since is not touched. Any member who can write may release any reservation of the shipment. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_reservation_released&#x60;.
+        /// </remarks>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="shipmentId">The shipment id (&#x60;shp_&#x60; prefix). An id from another organization, or with another prefix, is a 404.</param>
+        /// <param name="reservationId">The reservation&#39;s id (&#x60;erv_&#x60; prefix), as &#x60;reserve_shipment_for_erp&#x60; or &#x60;get_erp_consignment&#x60; gave it.</param>
+        /// <param name="trackberryVersion">The API version to build this response for, for example &#x60;2026-10-01&#x60;. Optional: without it the organization&#39;s pinned version is used (and the organization is pinned to the latest version on its first request without the header). Applies to this request only. An unpublished version is a 400 with code &#x60;invalid_version&#x60;. (optional)</param>
+        /// <param name="idempotencyKey">Optional. A key you generate for this request, such as a UUID, so that retrying it after a timeout or a dropped connection does not do it twice. Send the same key with the same request when you retry. For 24 hours, a request with a key this token already used gets the first response again (same status and body) with the header &#x60;Idempotent-Replayed: true&#x60; and the first request&#39;s id in &#x60;Original-Request-Id&#x60;, and nothing is done again. The same key with a different request (another method, path, query, body, uploaded file or API version) is a 400 with code &#x60;idempotency_key_reused&#x60;; while the first request is still running it is a 409 with code &#x60;idempotency_key_in_progress&#x60;. Responses kept are the successes and the 4xx errors other than 409 and 429; after a 5xx, a 409 or a 429 the key is free and the retry runs again, and so does a 400 that asks you to send the same request again later (&#x60;confirmation_too_soon&#x60;). A response over 256 KB is not kept, and a retry gets a 409 with code &#x60;idempotency_response_too_large&#x60;: read the object instead. Keys belong to the token: another token&#39;s key never matches. 1 to 255 printable ASCII characters without spaces, otherwise a 400 with code &#x60;invalid_parameter&#x60;. (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IReleaseErpReservationApiResponse"/>&gt;</returns>
+        Task<IReleaseErpReservationApiResponse> ReleaseErpReservationAsync(string shipmentId, string reservationId, Option<string> trackberryVersion = default, Option<string> idempotencyKey = default, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Release a shipment that was set aside for the ERP
+        /// </summary>
+        /// <remarks>
+        /// Use this when a shipment you reserved is not in the ERP and will not be entered now: the person cancelled, or the ERP refused it. Another caller can then reserve it. Do not use it when the ERP may have saved the record: look first, since releasing lets the shipment be entered again. After &#x60;record_erp_export&#x60; there is nothing to release. Safe to repeat: a reservation already released is the same answer, and one somebody else took since is not touched. Any member who can write may release any reservation of the shipment. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_reservation_released&#x60;.
+        /// </remarks>
+        /// <param name="shipmentId">The shipment id (&#x60;shp_&#x60; prefix). An id from another organization, or with another prefix, is a 404.</param>
+        /// <param name="reservationId">The reservation&#39;s id (&#x60;erv_&#x60; prefix), as &#x60;reserve_shipment_for_erp&#x60; or &#x60;get_erp_consignment&#x60; gave it.</param>
+        /// <param name="trackberryVersion">The API version to build this response for, for example &#x60;2026-10-01&#x60;. Optional: without it the organization&#39;s pinned version is used (and the organization is pinned to the latest version on its first request without the header). Applies to this request only. An unpublished version is a 400 with code &#x60;invalid_version&#x60;. (optional)</param>
+        /// <param name="idempotencyKey">Optional. A key you generate for this request, such as a UUID, so that retrying it after a timeout or a dropped connection does not do it twice. Send the same key with the same request when you retry. For 24 hours, a request with a key this token already used gets the first response again (same status and body) with the header &#x60;Idempotent-Replayed: true&#x60; and the first request&#39;s id in &#x60;Original-Request-Id&#x60;, and nothing is done again. The same key with a different request (another method, path, query, body, uploaded file or API version) is a 400 with code &#x60;idempotency_key_reused&#x60;; while the first request is still running it is a 409 with code &#x60;idempotency_key_in_progress&#x60;. Responses kept are the successes and the 4xx errors other than 409 and 429; after a 5xx, a 409 or a 429 the key is free and the retry runs again, and so does a 400 that asks you to send the same request again later (&#x60;confirmation_too_soon&#x60;). A response over 256 KB is not kept, and a retry gets a 409 with code &#x60;idempotency_response_too_large&#x60;: read the object instead. Keys belong to the token: another token&#39;s key never matches. 1 to 255 printable ASCII characters without spaces, otherwise a 400 with code &#x60;invalid_parameter&#x60;. (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IReleaseErpReservationApiResponse"/>?&gt;</returns>
+        Task<IReleaseErpReservationApiResponse?> ReleaseErpReservationOrDefaultAsync(string shipmentId, string reservationId, Option<string> trackberryVersion = default, Option<string> idempotencyKey = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Take the CFS release date off a shipment
@@ -442,6 +471,35 @@ namespace Trackberry.Api
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns><see cref="Task"/>&lt;<see cref="IReportErpImportFailedApiResponse"/>?&gt;</returns>
         Task<IReportErpImportFailedApiResponse?> ReportErpImportFailedOrDefaultAsync(string shipmentId, ReportErpImportFailedRequest reportErpImportFailedRequest, Option<string> trackberryVersion = default, Option<string> idempotencyKey = default, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Set a shipment aside before entering it in the ERP
+        /// </summary>
+        /// <remarks>
+        /// Use this when more than one computer, server or person could enter the same shipment in the ERP. Reserve it first; only the caller that gets the 201 enters it. Then read &#x60;get_erp_consignment&#x60;: its &#x60;reservation.id&#x60; must be yours, and its &#x60;review_status&#x60; and &#x60;exported_at&#x60; say whether to create a record or update one. Read it again just before saving, and do not save when the reservation is not yours any more (a person can release it), when somebody else recorded an export meanwhile, or when &#x60;figures_version&#x60; changed. Write to the ERP, then call &#x60;record_erp_export&#x60; with the &#x60;reservation_id&#x60;, which ends the reservation. When the ERP does not have the shipment after all, call &#x60;release_erp_reservation&#x60;; &#x60;report_erp_import_failed&#x60; does not release it. When you do not know whether the ERP saved the record, keep the reservation until somebody has looked. It never expires, for that reason: a person can release it on the shipment page in Trackberry. While it is open, the file for the ERP cannot be downloaded in Trackberry either. Reserving is optional, and &#x60;record_erp_export&#x60; works without it. Refusals, each a 400: &#x60;already_reserved&#x60; when somebody has the shipment, you included (the message names the holder); &#x60;already_exported&#x60; when the ERP has it as it is now; &#x60;erp_not_ready&#x60; when an import of it could not be recorded now, for the reasons &#x60;record_erp_export&#x60; gives. A shipment that is &#x60;erp_failed&#x60; can be reserved, to try it again. Send a new &#x60;Idempotency-Key&#x60; for each attempt, and the same one only to repeat a call whose answer was lost: it gives the first answer again while that reservation is open, and a 400 &#x60;reservation_ended&#x60; once it is not. When a shipment is merged into another, the open reservation goes with it and calls naming the old shipment are a 404: a person then settles it on the shipment page. When it is split, the new shipments are reserved for the same holder, and a person releases them. Any member who can write. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_reserved&#x60;.
+        /// </remarks>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="shipmentId">The shipment id (&#x60;shp_&#x60; prefix). An id from another organization, or with another prefix, is a 404.</param>
+        /// <param name="reserveShipmentForErpRequest"></param>
+        /// <param name="trackberryVersion">The API version to build this response for, for example &#x60;2026-10-01&#x60;. Optional: without it the organization&#39;s pinned version is used (and the organization is pinned to the latest version on its first request without the header). Applies to this request only. An unpublished version is a 400 with code &#x60;invalid_version&#x60;. (optional)</param>
+        /// <param name="idempotencyKey">Optional. A key you generate for this request, such as a UUID, so that retrying it after a timeout or a dropped connection does not do it twice. Send the same key with the same request when you retry. For 24 hours, a request with a key this token already used gets the first response again (same status and body) with the header &#x60;Idempotent-Replayed: true&#x60; and the first request&#39;s id in &#x60;Original-Request-Id&#x60;, and nothing is done again. The same key with a different request (another method, path, query, body, uploaded file or API version) is a 400 with code &#x60;idempotency_key_reused&#x60;; while the first request is still running it is a 409 with code &#x60;idempotency_key_in_progress&#x60;. Responses kept are the successes and the 4xx errors other than 409 and 429; after a 5xx, a 409 or a 429 the key is free and the retry runs again, and so does a 400 that asks you to send the same request again later (&#x60;confirmation_too_soon&#x60;). A response over 256 KB is not kept, and a retry gets a 409 with code &#x60;idempotency_response_too_large&#x60;: read the object instead. Keys belong to the token: another token&#39;s key never matches. 1 to 255 printable ASCII characters without spaces, otherwise a 400 with code &#x60;invalid_parameter&#x60;. (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IReserveShipmentForErpApiResponse"/>&gt;</returns>
+        Task<IReserveShipmentForErpApiResponse> ReserveShipmentForErpAsync(string shipmentId, ReserveShipmentForErpRequest reserveShipmentForErpRequest, Option<string> trackberryVersion = default, Option<string> idempotencyKey = default, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Set a shipment aside before entering it in the ERP
+        /// </summary>
+        /// <remarks>
+        /// Use this when more than one computer, server or person could enter the same shipment in the ERP. Reserve it first; only the caller that gets the 201 enters it. Then read &#x60;get_erp_consignment&#x60;: its &#x60;reservation.id&#x60; must be yours, and its &#x60;review_status&#x60; and &#x60;exported_at&#x60; say whether to create a record or update one. Read it again just before saving, and do not save when the reservation is not yours any more (a person can release it), when somebody else recorded an export meanwhile, or when &#x60;figures_version&#x60; changed. Write to the ERP, then call &#x60;record_erp_export&#x60; with the &#x60;reservation_id&#x60;, which ends the reservation. When the ERP does not have the shipment after all, call &#x60;release_erp_reservation&#x60;; &#x60;report_erp_import_failed&#x60; does not release it. When you do not know whether the ERP saved the record, keep the reservation until somebody has looked. It never expires, for that reason: a person can release it on the shipment page in Trackberry. While it is open, the file for the ERP cannot be downloaded in Trackberry either. Reserving is optional, and &#x60;record_erp_export&#x60; works without it. Refusals, each a 400: &#x60;already_reserved&#x60; when somebody has the shipment, you included (the message names the holder); &#x60;already_exported&#x60; when the ERP has it as it is now; &#x60;erp_not_ready&#x60; when an import of it could not be recorded now, for the reasons &#x60;record_erp_export&#x60; gives. A shipment that is &#x60;erp_failed&#x60; can be reserved, to try it again. Send a new &#x60;Idempotency-Key&#x60; for each attempt, and the same one only to repeat a call whose answer was lost: it gives the first answer again while that reservation is open, and a 400 &#x60;reservation_ended&#x60; once it is not. When a shipment is merged into another, the open reservation goes with it and calls naming the old shipment are a 404: a person then settles it on the shipment page. When it is split, the new shipments are reserved for the same holder, and a person releases them. Any member who can write. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_reserved&#x60;.
+        /// </remarks>
+        /// <param name="shipmentId">The shipment id (&#x60;shp_&#x60; prefix). An id from another organization, or with another prefix, is a 404.</param>
+        /// <param name="reserveShipmentForErpRequest"></param>
+        /// <param name="trackberryVersion">The API version to build this response for, for example &#x60;2026-10-01&#x60;. Optional: without it the organization&#39;s pinned version is used (and the organization is pinned to the latest version on its first request without the header). Applies to this request only. An unpublished version is a 400 with code &#x60;invalid_version&#x60;. (optional)</param>
+        /// <param name="idempotencyKey">Optional. A key you generate for this request, such as a UUID, so that retrying it after a timeout or a dropped connection does not do it twice. Send the same key with the same request when you retry. For 24 hours, a request with a key this token already used gets the first response again (same status and body) with the header &#x60;Idempotent-Replayed: true&#x60; and the first request&#39;s id in &#x60;Original-Request-Id&#x60;, and nothing is done again. The same key with a different request (another method, path, query, body, uploaded file or API version) is a 400 with code &#x60;idempotency_key_reused&#x60;; while the first request is still running it is a 409 with code &#x60;idempotency_key_in_progress&#x60;. Responses kept are the successes and the 4xx errors other than 409 and 429; after a 5xx, a 409 or a 429 the key is free and the retry runs again, and so does a 400 that asks you to send the same request again later (&#x60;confirmation_too_soon&#x60;). A response over 256 KB is not kept, and a retry gets a 409 with code &#x60;idempotency_response_too_large&#x60;: read the object instead. Keys belong to the token: another token&#39;s key never matches. 1 to 255 printable ASCII characters without spaces, otherwise a 400 with code &#x60;invalid_parameter&#x60;. (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IReserveShipmentForErpApiResponse"/>?&gt;</returns>
+        Task<IReserveShipmentForErpApiResponse?> ReserveShipmentForErpOrDefaultAsync(string shipmentId, ReserveShipmentForErpRequest reserveShipmentForErpRequest, Option<string> trackberryVersion = default, Option<string> idempotencyKey = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retry a shipment&#39;s ERP import
@@ -1141,6 +1199,54 @@ namespace Trackberry.Api
     }
 
     /// <summary>
+    /// The <see cref="IReleaseErpReservationApiResponse"/>
+    /// </summary>
+    public interface IReleaseErpReservationApiResponse : Trackberry.Client.IApiResponse, IOk<Trackberry.Model.ErpReservation?>, IBadRequest<Trackberry.Model.Error?>, IUnauthorized<Trackberry.Model.Error?>, IForbidden<Trackberry.Model.Error?>, INotFound<Trackberry.Model.Error?>, IConflict<Trackberry.Model.Error?>, ITooManyRequests<Trackberry.Model.Error?>
+    {
+        /// <summary>
+        /// Returns true if the response is 200 Ok
+        /// </summary>
+        /// <returns></returns>
+        bool IsOk { get; }
+
+        /// <summary>
+        /// Returns true if the response is 400 BadRequest
+        /// </summary>
+        /// <returns></returns>
+        bool IsBadRequest { get; }
+
+        /// <summary>
+        /// Returns true if the response is 401 Unauthorized
+        /// </summary>
+        /// <returns></returns>
+        bool IsUnauthorized { get; }
+
+        /// <summary>
+        /// Returns true if the response is 403 Forbidden
+        /// </summary>
+        /// <returns></returns>
+        bool IsForbidden { get; }
+
+        /// <summary>
+        /// Returns true if the response is 404 NotFound
+        /// </summary>
+        /// <returns></returns>
+        bool IsNotFound { get; }
+
+        /// <summary>
+        /// Returns true if the response is 409 Conflict
+        /// </summary>
+        /// <returns></returns>
+        bool IsConflict { get; }
+
+        /// <summary>
+        /// Returns true if the response is 429 TooManyRequests
+        /// </summary>
+        /// <returns></returns>
+        bool IsTooManyRequests { get; }
+    }
+
+    /// <summary>
     /// The <see cref="IRemoveCfsReleaseApiResponse"/>
     /// </summary>
     public interface IRemoveCfsReleaseApiResponse : Trackberry.Client.IApiResponse, IOk<Trackberry.Model.CfsRelease?>, IBadRequest<Trackberry.Model.Error?>, IUnauthorized<Trackberry.Model.Error?>, IForbidden<Trackberry.Model.Error?>, INotFound<Trackberry.Model.Error?>, IConflict<Trackberry.Model.Error?>, ITooManyRequests<Trackberry.Model.Error?>
@@ -1240,6 +1346,54 @@ namespace Trackberry.Api
     /// The <see cref="IReportErpImportFailedApiResponse"/>
     /// </summary>
     public interface IReportErpImportFailedApiResponse : Trackberry.Client.IApiResponse, ICreated<Trackberry.Model.ErpImportReport?>, IBadRequest<Trackberry.Model.Error?>, IUnauthorized<Trackberry.Model.Error?>, IForbidden<Trackberry.Model.Error?>, INotFound<Trackberry.Model.Error?>, IConflict<Trackberry.Model.Error?>, ITooManyRequests<Trackberry.Model.Error?>
+    {
+        /// <summary>
+        /// Returns true if the response is 201 Created
+        /// </summary>
+        /// <returns></returns>
+        bool IsCreated { get; }
+
+        /// <summary>
+        /// Returns true if the response is 400 BadRequest
+        /// </summary>
+        /// <returns></returns>
+        bool IsBadRequest { get; }
+
+        /// <summary>
+        /// Returns true if the response is 401 Unauthorized
+        /// </summary>
+        /// <returns></returns>
+        bool IsUnauthorized { get; }
+
+        /// <summary>
+        /// Returns true if the response is 403 Forbidden
+        /// </summary>
+        /// <returns></returns>
+        bool IsForbidden { get; }
+
+        /// <summary>
+        /// Returns true if the response is 404 NotFound
+        /// </summary>
+        /// <returns></returns>
+        bool IsNotFound { get; }
+
+        /// <summary>
+        /// Returns true if the response is 409 Conflict
+        /// </summary>
+        /// <returns></returns>
+        bool IsConflict { get; }
+
+        /// <summary>
+        /// Returns true if the response is 429 TooManyRequests
+        /// </summary>
+        /// <returns></returns>
+        bool IsTooManyRequests { get; }
+    }
+
+    /// <summary>
+    /// The <see cref="IReserveShipmentForErpApiResponse"/>
+    /// </summary>
+    public interface IReserveShipmentForErpApiResponse : Trackberry.Client.IApiResponse, ICreated<Trackberry.Model.ErpReservation?>, IBadRequest<Trackberry.Model.Error?>, IUnauthorized<Trackberry.Model.Error?>, IForbidden<Trackberry.Model.Error?>, INotFound<Trackberry.Model.Error?>, IConflict<Trackberry.Model.Error?>, ITooManyRequests<Trackberry.Model.Error?>
     {
         /// <summary>
         /// Returns true if the response is 201 Created
@@ -1806,6 +1960,26 @@ namespace Trackberry.Api
         /// <summary>
         /// The event raised after the server response
         /// </summary>
+        public event EventHandler<ApiResponseEventArgs>? OnReleaseErpReservation;
+
+        /// <summary>
+        /// The event raised after an error querying the server
+        /// </summary>
+        public event EventHandler<ExceptionEventArgs>? OnErrorReleaseErpReservation;
+
+        internal void ExecuteOnReleaseErpReservation(ShipmentActionsApi.ReleaseErpReservationApiResponse apiResponse)
+        {
+            OnReleaseErpReservation?.Invoke(this, new ApiResponseEventArgs(apiResponse));
+        }
+
+        internal void ExecuteOnErrorReleaseErpReservation(Exception exception)
+        {
+            OnErrorReleaseErpReservation?.Invoke(this, new ExceptionEventArgs(exception));
+        }
+
+        /// <summary>
+        /// The event raised after the server response
+        /// </summary>
         public event EventHandler<ApiResponseEventArgs>? OnRemoveCfsRelease;
 
         /// <summary>
@@ -1861,6 +2035,26 @@ namespace Trackberry.Api
         internal void ExecuteOnErrorReportErpImportFailed(Exception exception)
         {
             OnErrorReportErpImportFailed?.Invoke(this, new ExceptionEventArgs(exception));
+        }
+
+        /// <summary>
+        /// The event raised after the server response
+        /// </summary>
+        public event EventHandler<ApiResponseEventArgs>? OnReserveShipmentForErp;
+
+        /// <summary>
+        /// The event raised after an error querying the server
+        /// </summary>
+        public event EventHandler<ExceptionEventArgs>? OnErrorReserveShipmentForErp;
+
+        internal void ExecuteOnReserveShipmentForErp(ShipmentActionsApi.ReserveShipmentForErpApiResponse apiResponse)
+        {
+            OnReserveShipmentForErp?.Invoke(this, new ApiResponseEventArgs(apiResponse));
+        }
+
+        internal void ExecuteOnErrorReserveShipmentForErp(Exception exception)
+        {
+            OnErrorReserveShipmentForErp?.Invoke(this, new ExceptionEventArgs(exception));
         }
 
         /// <summary>
@@ -7806,7 +8000,7 @@ namespace Trackberry.Api
         partial void OnErrorRecordErpExport(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string shipmentId, RecordErpExportRequest recordErpExportRequest, Option<string> trackberryVersion, Option<string> idempotencyKey);
 
         /// <summary>
-        /// Record that the ERP imported a shipment Use this when an ERP integration has imported a shipment, to mark it exported as downloading the ERP file does in the app (the format shows as \&quot;API (ERP integration)\&quot;). Only a shipment that is &#x60;ready&#x60; or &#x60;changed_since_export&#x60; is recorded; one that is already &#x60;exported&#x60; is the same answer and records nothing, so a retry is safe. A shipment that still needs review is a 400 &#x60;erp_not_ready&#x60;, the message names what holds it back. When that is lines without article numbers, it also names the first of them by its &#x60;packing_line_id&#x60;, container, pallet and line, and how to fix it: map the line&#39;s article with &#x60;map_packing_line_article&#x60; (or, in an ERP sandbox, run the &#x60;sub_article_mapping&#x60; simulation). One that is &#x60;erp_failed&#x60; is recorded too when nothing else holds it back, and its open import errors are resolved as &#x60;imported&#x60;: the import went through after all. &#x60;figures_version&#x60; is required: the one &#x60;get_erp_consignment&#x60; gave with the figures the ERP imported (missing, a 400 &#x60;figures_version_required&#x60;). Trackberry records those figures as what the ERP holds. When they are still the shipment&#39;s, it becomes &#x60;exported&#x60; as described above. When they changed between the read and this call, the import is recorded all the same, since the ERP has its record, but the shipment is &#x60;changed_since_export&#x60; and &#x60;changes_since_export&#x60; lists what changed since the ERP&#39;s read: read the consignment again, apply the changes and record the export again with the new version. Sending that same older version again is the same answer. A version that &#x60;get_erp_consignment&#x60; never gave for this shipment, or last gave more than 30 days ago, is a 400 &#x60;unknown_figures_version&#x60; and nothing is recorded. The optional &#x60;erp_reference&#x60; is the ERP&#39;s own reference for the shipment; it is set as &#x60;PATCH /shipments/{id}&#x60; would, with its own audit entry, and a missing key leaves the reference alone. Any member who can write may record it. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_exported&#x60;, made through the API. Editing a shipment never marks it exported: only this does. Unlike the file downloads, it does not require a packing list or invoice lines.
+        /// Record that the ERP imported a shipment Use this when an ERP integration has imported a shipment, to mark it exported as downloading the ERP file does in the app (the format shows as \&quot;API (ERP integration)\&quot;). Only a shipment that is &#x60;ready&#x60; or &#x60;changed_since_export&#x60; is recorded; one that is already &#x60;exported&#x60; is the same answer and records nothing, so a retry is safe. A shipment that still needs review is a 400 &#x60;erp_not_ready&#x60;, the message names what holds it back. When that is lines without article numbers, it also names the first of them by its &#x60;packing_line_id&#x60;, container, pallet and line, and how to fix it: map the line&#39;s article with &#x60;map_packing_line_article&#x60; (or, in an ERP sandbox, run the &#x60;sub_article_mapping&#x60; simulation). One that is &#x60;erp_failed&#x60; is recorded too when nothing else holds it back, and its open import errors are resolved as &#x60;imported&#x60;: the import went through after all. &#x60;figures_version&#x60; is required: the one &#x60;get_erp_consignment&#x60; gave with the figures the ERP imported (missing, a 400 &#x60;figures_version_required&#x60;). Trackberry records those figures as what the ERP holds. When they are still the shipment&#39;s, it becomes &#x60;exported&#x60; as described above. When they changed between the read and this call, the import is recorded all the same, since the ERP has its record, but the shipment is &#x60;changed_since_export&#x60; and &#x60;changes_since_export&#x60; lists what changed since the ERP&#39;s read: read the consignment again, apply the changes and record the export again with the new version. Sending that same older version again is the same answer. A version that &#x60;get_erp_consignment&#x60; never gave for this shipment, or last gave more than 30 days ago, is a 400 &#x60;unknown_figures_version&#x60; and nothing is recorded. The optional &#x60;erp_reference&#x60; is the ERP&#39;s own reference for the shipment; it is set as &#x60;PATCH /shipments/{id}&#x60; would, with its own audit entry, and a missing key leaves the reference alone. With &#x60;reservation_id&#x60;, your reservation of the shipment (&#x60;reserve_shipment_for_erp&#x60;) ends as &#x60;exported&#x60;; without it, or with one that is not open, no reservation changes and the import is recorded all the same. &#x60;reservation&#x60; in the answer is the one still open: when it is not yours, somebody else is entering the shipment too. Any member who can write may record it. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_exported&#x60;, made through the API. Editing a shipment never marks it exported: only this does. Unlike the file downloads, it does not require a packing list or invoice lines.
         /// </summary>
         /// <param name="shipmentId">The shipment id (&#x60;shp_&#x60; prefix). An id from another organization, or with another prefix, is a 404.</param>
         /// <param name="recordErpExportRequest"></param>
@@ -7827,7 +8021,7 @@ namespace Trackberry.Api
         }
 
         /// <summary>
-        /// Record that the ERP imported a shipment Use this when an ERP integration has imported a shipment, to mark it exported as downloading the ERP file does in the app (the format shows as \&quot;API (ERP integration)\&quot;). Only a shipment that is &#x60;ready&#x60; or &#x60;changed_since_export&#x60; is recorded; one that is already &#x60;exported&#x60; is the same answer and records nothing, so a retry is safe. A shipment that still needs review is a 400 &#x60;erp_not_ready&#x60;, the message names what holds it back. When that is lines without article numbers, it also names the first of them by its &#x60;packing_line_id&#x60;, container, pallet and line, and how to fix it: map the line&#39;s article with &#x60;map_packing_line_article&#x60; (or, in an ERP sandbox, run the &#x60;sub_article_mapping&#x60; simulation). One that is &#x60;erp_failed&#x60; is recorded too when nothing else holds it back, and its open import errors are resolved as &#x60;imported&#x60;: the import went through after all. &#x60;figures_version&#x60; is required: the one &#x60;get_erp_consignment&#x60; gave with the figures the ERP imported (missing, a 400 &#x60;figures_version_required&#x60;). Trackberry records those figures as what the ERP holds. When they are still the shipment&#39;s, it becomes &#x60;exported&#x60; as described above. When they changed between the read and this call, the import is recorded all the same, since the ERP has its record, but the shipment is &#x60;changed_since_export&#x60; and &#x60;changes_since_export&#x60; lists what changed since the ERP&#39;s read: read the consignment again, apply the changes and record the export again with the new version. Sending that same older version again is the same answer. A version that &#x60;get_erp_consignment&#x60; never gave for this shipment, or last gave more than 30 days ago, is a 400 &#x60;unknown_figures_version&#x60; and nothing is recorded. The optional &#x60;erp_reference&#x60; is the ERP&#39;s own reference for the shipment; it is set as &#x60;PATCH /shipments/{id}&#x60; would, with its own audit entry, and a missing key leaves the reference alone. Any member who can write may record it. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_exported&#x60;, made through the API. Editing a shipment never marks it exported: only this does. Unlike the file downloads, it does not require a packing list or invoice lines.
+        /// Record that the ERP imported a shipment Use this when an ERP integration has imported a shipment, to mark it exported as downloading the ERP file does in the app (the format shows as \&quot;API (ERP integration)\&quot;). Only a shipment that is &#x60;ready&#x60; or &#x60;changed_since_export&#x60; is recorded; one that is already &#x60;exported&#x60; is the same answer and records nothing, so a retry is safe. A shipment that still needs review is a 400 &#x60;erp_not_ready&#x60;, the message names what holds it back. When that is lines without article numbers, it also names the first of them by its &#x60;packing_line_id&#x60;, container, pallet and line, and how to fix it: map the line&#39;s article with &#x60;map_packing_line_article&#x60; (or, in an ERP sandbox, run the &#x60;sub_article_mapping&#x60; simulation). One that is &#x60;erp_failed&#x60; is recorded too when nothing else holds it back, and its open import errors are resolved as &#x60;imported&#x60;: the import went through after all. &#x60;figures_version&#x60; is required: the one &#x60;get_erp_consignment&#x60; gave with the figures the ERP imported (missing, a 400 &#x60;figures_version_required&#x60;). Trackberry records those figures as what the ERP holds. When they are still the shipment&#39;s, it becomes &#x60;exported&#x60; as described above. When they changed between the read and this call, the import is recorded all the same, since the ERP has its record, but the shipment is &#x60;changed_since_export&#x60; and &#x60;changes_since_export&#x60; lists what changed since the ERP&#39;s read: read the consignment again, apply the changes and record the export again with the new version. Sending that same older version again is the same answer. A version that &#x60;get_erp_consignment&#x60; never gave for this shipment, or last gave more than 30 days ago, is a 400 &#x60;unknown_figures_version&#x60; and nothing is recorded. The optional &#x60;erp_reference&#x60; is the ERP&#39;s own reference for the shipment; it is set as &#x60;PATCH /shipments/{id}&#x60; would, with its own audit entry, and a missing key leaves the reference alone. With &#x60;reservation_id&#x60;, your reservation of the shipment (&#x60;reserve_shipment_for_erp&#x60;) ends as &#x60;exported&#x60;; without it, or with one that is not open, no reservation changes and the import is recorded all the same. &#x60;reservation&#x60; in the answer is the one still open: when it is not yours, somebody else is entering the shipment too. Any member who can write may record it. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_exported&#x60;, made through the API. Editing a shipment never marks it exported: only this does. Unlike the file downloads, it does not require a packing list or invoice lines.
         /// </summary>
         /// <exception cref="ApiException">Thrown when fails to make API call</exception>
         /// <param name="shipmentId">The shipment id (&#x60;shp_&#x60; prefix). An id from another organization, or with another prefix, is a 404.</param>
@@ -8663,6 +8857,627 @@ namespace Trackberry.Api
             /// <param name="result"></param>
             /// <returns></returns>
             public bool TryOk([NotNullWhen(true)]out Trackberry.Model.TrackingRefresh? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Ok();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)200);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 400 BadRequest
+            /// </summary>
+            /// <returns></returns>
+            public bool IsBadRequest => 400 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 400 BadRequest
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.Error? BadRequest()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.Error? result = null;
+                OnBadRequest(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultBadRequest();
+                return result;
+            }
+
+            private Trackberry.Model.Error? DefaultBadRequest()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsBadRequest
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.Error>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnBadRequest(ref bool suppressDefault, ref Trackberry.Model.Error? result);
+
+            /// <summary>
+            /// Returns true if the response is 400 BadRequest and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryBadRequest([NotNullWhen(true)]out Trackberry.Model.Error? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = BadRequest();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)400);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 401 Unauthorized
+            /// </summary>
+            /// <returns></returns>
+            public bool IsUnauthorized => 401 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 401 Unauthorized
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.Error? Unauthorized()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.Error? result = null;
+                OnUnauthorized(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultUnauthorized();
+                return result;
+            }
+
+            private Trackberry.Model.Error? DefaultUnauthorized()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsUnauthorized
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.Error>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnUnauthorized(ref bool suppressDefault, ref Trackberry.Model.Error? result);
+
+            /// <summary>
+            /// Returns true if the response is 401 Unauthorized and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryUnauthorized([NotNullWhen(true)]out Trackberry.Model.Error? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Unauthorized();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)401);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 403 Forbidden
+            /// </summary>
+            /// <returns></returns>
+            public bool IsForbidden => 403 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 403 Forbidden
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.Error? Forbidden()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.Error? result = null;
+                OnForbidden(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultForbidden();
+                return result;
+            }
+
+            private Trackberry.Model.Error? DefaultForbidden()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsForbidden
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.Error>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnForbidden(ref bool suppressDefault, ref Trackberry.Model.Error? result);
+
+            /// <summary>
+            /// Returns true if the response is 403 Forbidden and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryForbidden([NotNullWhen(true)]out Trackberry.Model.Error? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Forbidden();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)403);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 404 NotFound
+            /// </summary>
+            /// <returns></returns>
+            public bool IsNotFound => 404 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 404 NotFound
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.Error? NotFound()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.Error? result = null;
+                OnNotFound(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultNotFound();
+                return result;
+            }
+
+            private Trackberry.Model.Error? DefaultNotFound()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsNotFound
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.Error>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnNotFound(ref bool suppressDefault, ref Trackberry.Model.Error? result);
+
+            /// <summary>
+            /// Returns true if the response is 404 NotFound and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryNotFound([NotNullWhen(true)]out Trackberry.Model.Error? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = NotFound();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)404);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 409 Conflict
+            /// </summary>
+            /// <returns></returns>
+            public bool IsConflict => 409 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 409 Conflict
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.Error? Conflict()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.Error? result = null;
+                OnConflict(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultConflict();
+                return result;
+            }
+
+            private Trackberry.Model.Error? DefaultConflict()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsConflict
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.Error>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnConflict(ref bool suppressDefault, ref Trackberry.Model.Error? result);
+
+            /// <summary>
+            /// Returns true if the response is 409 Conflict and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryConflict([NotNullWhen(true)]out Trackberry.Model.Error? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Conflict();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)409);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 429 TooManyRequests
+            /// </summary>
+            /// <returns></returns>
+            public bool IsTooManyRequests => 429 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 429 TooManyRequests
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.Error? TooManyRequests()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.Error? result = null;
+                OnTooManyRequests(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultTooManyRequests();
+                return result;
+            }
+
+            private Trackberry.Model.Error? DefaultTooManyRequests()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsTooManyRequests
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.Error>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnTooManyRequests(ref bool suppressDefault, ref Trackberry.Model.Error? result);
+
+            /// <summary>
+            /// Returns true if the response is 429 TooManyRequests and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryTooManyRequests([NotNullWhen(true)]out Trackberry.Model.Error? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = TooManyRequests();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)429);
+                }
+
+                return result != null;
+            }
+
+            private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
+            {
+                bool suppressDefaultLog = false;
+                OnDeserializationError(ref suppressDefaultLog, exception, httpStatusCode);
+                if (!suppressDefaultLog)
+                    Logger.LogError(RestLogEvents.ApiDeserializationFailed, exception, "An error occurred while deserializing the {code} response.", httpStatusCode);
+            }
+
+            partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
+        }
+
+        partial void FormatReleaseErpReservation(ref string shipmentId, ref string reservationId, ref Option<string> trackberryVersion, ref Option<string> idempotencyKey);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="shipmentId"></param>
+        /// <param name="reservationId"></param>
+        /// <param name="trackberryVersion"></param>
+        /// <param name="idempotencyKey"></param>
+        /// <returns></returns>
+        private void ValidateReleaseErpReservation(string shipmentId, string reservationId, Option<string> trackberryVersion, Option<string> idempotencyKey)
+        {
+            if (shipmentId == null)
+                throw new ArgumentNullException(nameof(shipmentId));
+
+            if (reservationId == null)
+                throw new ArgumentNullException(nameof(reservationId));
+
+            if (trackberryVersion.IsSet && trackberryVersion.Value == null)
+                throw new ArgumentNullException(nameof(trackberryVersion));
+
+            if (idempotencyKey.IsSet && idempotencyKey.Value == null)
+                throw new ArgumentNullException(nameof(idempotencyKey));
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="shipmentId"></param>
+        /// <param name="reservationId"></param>
+        /// <param name="trackberryVersion"></param>
+        /// <param name="idempotencyKey"></param>
+        private void AfterReleaseErpReservationDefaultImplementation(IReleaseErpReservationApiResponse apiResponseLocalVar, string shipmentId, string reservationId, Option<string> trackberryVersion, Option<string> idempotencyKey)
+        {
+            bool suppressDefaultLog = false;
+            AfterReleaseErpReservation(ref suppressDefaultLog, apiResponseLocalVar, shipmentId, reservationId, trackberryVersion, idempotencyKey);
+            if (!suppressDefaultLog)
+                Logger.LogInformation(RestLogEvents.ApiRequestCompleted, "{0,-9} | {1} | {2}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="suppressDefaultLog"></param>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="shipmentId"></param>
+        /// <param name="reservationId"></param>
+        /// <param name="trackberryVersion"></param>
+        /// <param name="idempotencyKey"></param>
+        partial void AfterReleaseErpReservation(ref bool suppressDefaultLog, IReleaseErpReservationApiResponse apiResponseLocalVar, string shipmentId, string reservationId, Option<string> trackberryVersion, Option<string> idempotencyKey);
+
+        /// <summary>
+        /// Logs exceptions that occur while retrieving the server response
+        /// </summary>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="shipmentId"></param>
+        /// <param name="reservationId"></param>
+        /// <param name="trackberryVersion"></param>
+        /// <param name="idempotencyKey"></param>
+        private void OnErrorReleaseErpReservationDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string shipmentId, string reservationId, Option<string> trackberryVersion, Option<string> idempotencyKey)
+        {
+            bool suppressDefaultLogLocalVar = false;
+            OnErrorReleaseErpReservation(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, shipmentId, reservationId, trackberryVersion, idempotencyKey);
+            if (!suppressDefaultLogLocalVar)
+                Logger.LogError(RestLogEvents.ApiRequestFailed, exceptionLocalVar, "An error occurred while sending the request to the server.");
+        }
+
+        /// <summary>
+        /// A partial method that gives developers a way to provide customized exception handling
+        /// </summary>
+        /// <param name="suppressDefaultLogLocalVar"></param>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="shipmentId"></param>
+        /// <param name="reservationId"></param>
+        /// <param name="trackberryVersion"></param>
+        /// <param name="idempotencyKey"></param>
+        partial void OnErrorReleaseErpReservation(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string shipmentId, string reservationId, Option<string> trackberryVersion, Option<string> idempotencyKey);
+
+        /// <summary>
+        /// Release a shipment that was set aside for the ERP Use this when a shipment you reserved is not in the ERP and will not be entered now: the person cancelled, or the ERP refused it. Another caller can then reserve it. Do not use it when the ERP may have saved the record: look first, since releasing lets the shipment be entered again. After &#x60;record_erp_export&#x60; there is nothing to release. Safe to repeat: a reservation already released is the same answer, and one somebody else took since is not touched. Any member who can write may release any reservation of the shipment. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_reservation_released&#x60;.
+        /// </summary>
+        /// <param name="shipmentId">The shipment id (&#x60;shp_&#x60; prefix). An id from another organization, or with another prefix, is a 404.</param>
+        /// <param name="reservationId">The reservation&#39;s id (&#x60;erv_&#x60; prefix), as &#x60;reserve_shipment_for_erp&#x60; or &#x60;get_erp_consignment&#x60; gave it.</param>
+        /// <param name="trackberryVersion">The API version to build this response for, for example &#x60;2026-10-01&#x60;. Optional: without it the organization&#39;s pinned version is used (and the organization is pinned to the latest version on its first request without the header). Applies to this request only. An unpublished version is a 400 with code &#x60;invalid_version&#x60;. (optional)</param>
+        /// <param name="idempotencyKey">Optional. A key you generate for this request, such as a UUID, so that retrying it after a timeout or a dropped connection does not do it twice. Send the same key with the same request when you retry. For 24 hours, a request with a key this token already used gets the first response again (same status and body) with the header &#x60;Idempotent-Replayed: true&#x60; and the first request&#39;s id in &#x60;Original-Request-Id&#x60;, and nothing is done again. The same key with a different request (another method, path, query, body, uploaded file or API version) is a 400 with code &#x60;idempotency_key_reused&#x60;; while the first request is still running it is a 409 with code &#x60;idempotency_key_in_progress&#x60;. Responses kept are the successes and the 4xx errors other than 409 and 429; after a 5xx, a 409 or a 429 the key is free and the retry runs again, and so does a 400 that asks you to send the same request again later (&#x60;confirmation_too_soon&#x60;). A response over 256 KB is not kept, and a retry gets a 409 with code &#x60;idempotency_response_too_large&#x60;: read the object instead. Keys belong to the token: another token&#39;s key never matches. 1 to 255 printable ASCII characters without spaces, otherwise a 400 with code &#x60;invalid_parameter&#x60;. (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IReleaseErpReservationApiResponse"/>&gt;</returns>
+        public async Task<IReleaseErpReservationApiResponse?> ReleaseErpReservationOrDefaultAsync(string shipmentId, string reservationId, Option<string> trackberryVersion = default, Option<string> idempotencyKey = default, System.Threading.CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await ReleaseErpReservationAsync(shipmentId, reservationId, trackberryVersion, idempotencyKey, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Release a shipment that was set aside for the ERP Use this when a shipment you reserved is not in the ERP and will not be entered now: the person cancelled, or the ERP refused it. Another caller can then reserve it. Do not use it when the ERP may have saved the record: look first, since releasing lets the shipment be entered again. After &#x60;record_erp_export&#x60; there is nothing to release. Safe to repeat: a reservation already released is the same answer, and one somebody else took since is not touched. Any member who can write may release any reservation of the shipment. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_reservation_released&#x60;.
+        /// </summary>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="shipmentId">The shipment id (&#x60;shp_&#x60; prefix). An id from another organization, or with another prefix, is a 404.</param>
+        /// <param name="reservationId">The reservation&#39;s id (&#x60;erv_&#x60; prefix), as &#x60;reserve_shipment_for_erp&#x60; or &#x60;get_erp_consignment&#x60; gave it.</param>
+        /// <param name="trackberryVersion">The API version to build this response for, for example &#x60;2026-10-01&#x60;. Optional: without it the organization&#39;s pinned version is used (and the organization is pinned to the latest version on its first request without the header). Applies to this request only. An unpublished version is a 400 with code &#x60;invalid_version&#x60;. (optional)</param>
+        /// <param name="idempotencyKey">Optional. A key you generate for this request, such as a UUID, so that retrying it after a timeout or a dropped connection does not do it twice. Send the same key with the same request when you retry. For 24 hours, a request with a key this token already used gets the first response again (same status and body) with the header &#x60;Idempotent-Replayed: true&#x60; and the first request&#39;s id in &#x60;Original-Request-Id&#x60;, and nothing is done again. The same key with a different request (another method, path, query, body, uploaded file or API version) is a 400 with code &#x60;idempotency_key_reused&#x60;; while the first request is still running it is a 409 with code &#x60;idempotency_key_in_progress&#x60;. Responses kept are the successes and the 4xx errors other than 409 and 429; after a 5xx, a 409 or a 429 the key is free and the retry runs again, and so does a 400 that asks you to send the same request again later (&#x60;confirmation_too_soon&#x60;). A response over 256 KB is not kept, and a retry gets a 409 with code &#x60;idempotency_response_too_large&#x60;: read the object instead. Keys belong to the token: another token&#39;s key never matches. 1 to 255 printable ASCII characters without spaces, otherwise a 400 with code &#x60;invalid_parameter&#x60;. (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IReleaseErpReservationApiResponse"/>&gt;</returns>
+        public async Task<IReleaseErpReservationApiResponse> ReleaseErpReservationAsync(string shipmentId, string reservationId, Option<string> trackberryVersion = default, Option<string> idempotencyKey = default, System.Threading.CancellationToken cancellationToken = default)
+        {
+            UriBuilder uriBuilderLocalVar = new UriBuilder();
+
+            try
+            {
+                ValidateReleaseErpReservation(shipmentId, reservationId, trackberryVersion, idempotencyKey);
+
+                FormatReleaseErpReservation(ref shipmentId, ref reservationId, ref trackberryVersion, ref idempotencyKey);
+
+                using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
+                {
+                    uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
+                    uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
+                    uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
+                    uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
+                        ? "/shipments/{shipment_id}/erp_reservations/{reservation_id}"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath.TrimEnd('/'), "/shipments/{shipment_id}/erp_reservations/{reservation_id}");
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Bshipment_id%7D", Uri.EscapeDataString(shipmentId.ToString()));
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Breservation_id%7D", Uri.EscapeDataString(reservationId.ToString()));
+
+                    if (trackberryVersion.IsSet)
+                    {
+                      // Set client side default value of Header Param "Trackberry-Version".                    
+                      if (ClientUtils.IsContentHeader("Trackberry-Version"))
+                      {
+                          httpRequestMessageLocalVar.Content?.Headers.Add("Trackberry-Version", ClientUtils.ParameterToString(trackberryVersion.Value));
+                      }
+                      else
+                      {
+                          httpRequestMessageLocalVar.Headers.Add("Trackberry-Version", ClientUtils.ParameterToString(trackberryVersion.Value));
+                      }
+                    }
+
+                    if (idempotencyKey.IsSet)
+                    {
+                      // Set client side default value of Header Param "Idempotency-Key".                    
+                      if (ClientUtils.IsContentHeader("Idempotency-Key"))
+                      {
+                          httpRequestMessageLocalVar.Content?.Headers.Add("Idempotency-Key", ClientUtils.ParameterToString(idempotencyKey.Value));
+                      }
+                      else
+                      {
+                          httpRequestMessageLocalVar.Headers.Add("Idempotency-Key", ClientUtils.ParameterToString(idempotencyKey.Value));
+                      }
+                    }
+
+                    List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
+                    httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
+
+                    BearerToken bearerTokenLocalVar1 = (BearerToken) await BearerTokenProvider.GetAsync(cancellation: cancellationToken).ConfigureAwait(false);
+
+                    tokenBaseLocalVars.Add(bearerTokenLocalVar1);
+
+                    bearerTokenLocalVar1.UseInHeader(httpRequestMessageLocalVar, "");
+
+                    string[] acceptLocalVars = new string[] {
+                        "application/json"
+                    };
+
+                    IEnumerable<MediaTypeWithQualityHeaderValue> acceptHeaderValuesLocalVar = ClientUtils.SelectHeaderAcceptArray(acceptLocalVars);
+
+                    foreach (var acceptLocalVar in acceptHeaderValuesLocalVar)
+                        httpRequestMessageLocalVar.Headers.Accept.Add(acceptLocalVar);
+
+                    httpRequestMessageLocalVar.Method = HttpMethod.Delete;
+
+                    DateTime requestedAtLocalVar = DateTime.UtcNow;
+
+                    using (HttpResponseMessage httpResponseMessageLocalVar = await HttpClient.SendAsync(httpRequestMessageLocalVar, cancellationToken).ConfigureAwait(false))
+                    {
+                        ReleaseErpReservationApiResponse apiResponseLocalVar;
+
+                        switch ((int)httpResponseMessageLocalVar.StatusCode) {
+                            default: {
+                                string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                apiResponseLocalVar = new(Logger, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/shipments/{shipment_id}/erp_reservations/{reservation_id}", requestedAtLocalVar, _jsonSerializerOptions);
+
+                                break;
+                            }
+                        }
+
+                        AfterReleaseErpReservationDefaultImplementation(apiResponseLocalVar, shipmentId, reservationId, trackberryVersion, idempotencyKey);
+
+                        Events.ExecuteOnReleaseErpReservation(apiResponseLocalVar);
+
+                        if (apiResponseLocalVar.StatusCode == (HttpStatusCode) 429)
+                            foreach(TokenBase tokenBaseLocalVar in tokenBaseLocalVars)
+                                tokenBaseLocalVar.BeginRateLimit();
+
+                        return apiResponseLocalVar;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                OnErrorReleaseErpReservationDefaultImplementation(e, "/shipments/{shipment_id}/erp_reservations/{reservation_id}", uriBuilderLocalVar.Path, shipmentId, reservationId, trackberryVersion, idempotencyKey);
+                Events.ExecuteOnErrorReleaseErpReservation(e);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="ReleaseErpReservationApiResponse"/>
+        /// </summary>
+        public partial class ReleaseErpReservationApiResponse : Trackberry.Client.ApiResponse, IReleaseErpReservationApiResponse
+        {
+            /// <summary>
+            /// The logger
+            /// </summary>
+            public ILogger<ShipmentActionsApi> Logger { get; }
+
+            /// <summary>
+            /// The <see cref="ReleaseErpReservationApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="rawContent"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public ReleaseErpReservationApiResponse(ILogger<ShipmentActionsApi> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, string rawContent, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, rawContent, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            /// <summary>
+            /// The <see cref="ReleaseErpReservationApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="contentStream"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public ReleaseErpReservationApiResponse(ILogger<ShipmentActionsApi> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            partial void OnCreated(global::System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage);
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public bool IsOk => 200 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 200 Ok
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.ErpReservation? Ok()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.ErpReservation? result = null;
+                OnOk(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultOk();
+                return result;
+            }
+
+            private Trackberry.Model.ErpReservation? DefaultOk()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsOk
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.ErpReservation>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnOk(ref bool suppressDefault, ref Trackberry.Model.ErpReservation? result);
+
+            /// <summary>
+            /// Returns true if the response is 200 Ok and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryOk([NotNullWhen(true)]out Trackberry.Model.ErpReservation? result)
             {
                 result = null;
 
@@ -10527,6 +11342,639 @@ namespace Trackberry.Api
             /// <param name="result"></param>
             /// <returns></returns>
             public bool TryCreated([NotNullWhen(true)]out Trackberry.Model.ErpImportReport? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Created();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)201);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 400 BadRequest
+            /// </summary>
+            /// <returns></returns>
+            public bool IsBadRequest => 400 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 400 BadRequest
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.Error? BadRequest()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.Error? result = null;
+                OnBadRequest(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultBadRequest();
+                return result;
+            }
+
+            private Trackberry.Model.Error? DefaultBadRequest()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsBadRequest
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.Error>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnBadRequest(ref bool suppressDefault, ref Trackberry.Model.Error? result);
+
+            /// <summary>
+            /// Returns true if the response is 400 BadRequest and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryBadRequest([NotNullWhen(true)]out Trackberry.Model.Error? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = BadRequest();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)400);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 401 Unauthorized
+            /// </summary>
+            /// <returns></returns>
+            public bool IsUnauthorized => 401 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 401 Unauthorized
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.Error? Unauthorized()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.Error? result = null;
+                OnUnauthorized(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultUnauthorized();
+                return result;
+            }
+
+            private Trackberry.Model.Error? DefaultUnauthorized()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsUnauthorized
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.Error>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnUnauthorized(ref bool suppressDefault, ref Trackberry.Model.Error? result);
+
+            /// <summary>
+            /// Returns true if the response is 401 Unauthorized and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryUnauthorized([NotNullWhen(true)]out Trackberry.Model.Error? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Unauthorized();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)401);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 403 Forbidden
+            /// </summary>
+            /// <returns></returns>
+            public bool IsForbidden => 403 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 403 Forbidden
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.Error? Forbidden()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.Error? result = null;
+                OnForbidden(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultForbidden();
+                return result;
+            }
+
+            private Trackberry.Model.Error? DefaultForbidden()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsForbidden
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.Error>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnForbidden(ref bool suppressDefault, ref Trackberry.Model.Error? result);
+
+            /// <summary>
+            /// Returns true if the response is 403 Forbidden and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryForbidden([NotNullWhen(true)]out Trackberry.Model.Error? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Forbidden();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)403);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 404 NotFound
+            /// </summary>
+            /// <returns></returns>
+            public bool IsNotFound => 404 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 404 NotFound
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.Error? NotFound()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.Error? result = null;
+                OnNotFound(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultNotFound();
+                return result;
+            }
+
+            private Trackberry.Model.Error? DefaultNotFound()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsNotFound
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.Error>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnNotFound(ref bool suppressDefault, ref Trackberry.Model.Error? result);
+
+            /// <summary>
+            /// Returns true if the response is 404 NotFound and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryNotFound([NotNullWhen(true)]out Trackberry.Model.Error? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = NotFound();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)404);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 409 Conflict
+            /// </summary>
+            /// <returns></returns>
+            public bool IsConflict => 409 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 409 Conflict
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.Error? Conflict()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.Error? result = null;
+                OnConflict(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultConflict();
+                return result;
+            }
+
+            private Trackberry.Model.Error? DefaultConflict()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsConflict
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.Error>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnConflict(ref bool suppressDefault, ref Trackberry.Model.Error? result);
+
+            /// <summary>
+            /// Returns true if the response is 409 Conflict and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryConflict([NotNullWhen(true)]out Trackberry.Model.Error? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = Conflict();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)409);
+                }
+
+                return result != null;
+            }
+
+            /// <summary>
+            /// Returns true if the response is 429 TooManyRequests
+            /// </summary>
+            /// <returns></returns>
+            public bool IsTooManyRequests => 429 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 429 TooManyRequests
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.Error? TooManyRequests()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.Error? result = null;
+                OnTooManyRequests(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultTooManyRequests();
+                return result;
+            }
+
+            private Trackberry.Model.Error? DefaultTooManyRequests()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsTooManyRequests
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.Error>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnTooManyRequests(ref bool suppressDefault, ref Trackberry.Model.Error? result);
+
+            /// <summary>
+            /// Returns true if the response is 429 TooManyRequests and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryTooManyRequests([NotNullWhen(true)]out Trackberry.Model.Error? result)
+            {
+                result = null;
+
+                try
+                {
+                    result = TooManyRequests();
+                } catch (Exception e)
+                {
+                    OnDeserializationErrorDefaultImplementation(e, (HttpStatusCode)429);
+                }
+
+                return result != null;
+            }
+
+            private void OnDeserializationErrorDefaultImplementation(Exception exception, HttpStatusCode httpStatusCode)
+            {
+                bool suppressDefaultLog = false;
+                OnDeserializationError(ref suppressDefaultLog, exception, httpStatusCode);
+                if (!suppressDefaultLog)
+                    Logger.LogError(RestLogEvents.ApiDeserializationFailed, exception, "An error occurred while deserializing the {code} response.", httpStatusCode);
+            }
+
+            partial void OnDeserializationError(ref bool suppressDefaultLog, Exception exception, HttpStatusCode httpStatusCode);
+        }
+
+        partial void FormatReserveShipmentForErp(ref string shipmentId, ReserveShipmentForErpRequest reserveShipmentForErpRequest, ref Option<string> trackberryVersion, ref Option<string> idempotencyKey);
+
+        /// <summary>
+        /// Validates the request parameters
+        /// </summary>
+        /// <param name="shipmentId"></param>
+        /// <param name="reserveShipmentForErpRequest"></param>
+        /// <param name="trackberryVersion"></param>
+        /// <param name="idempotencyKey"></param>
+        /// <returns></returns>
+        private void ValidateReserveShipmentForErp(string shipmentId, ReserveShipmentForErpRequest reserveShipmentForErpRequest, Option<string> trackberryVersion, Option<string> idempotencyKey)
+        {
+            if (shipmentId == null)
+                throw new ArgumentNullException(nameof(shipmentId));
+
+            if (reserveShipmentForErpRequest == null)
+                throw new ArgumentNullException(nameof(reserveShipmentForErpRequest));
+
+            if (trackberryVersion.IsSet && trackberryVersion.Value == null)
+                throw new ArgumentNullException(nameof(trackberryVersion));
+
+            if (idempotencyKey.IsSet && idempotencyKey.Value == null)
+                throw new ArgumentNullException(nameof(idempotencyKey));
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="shipmentId"></param>
+        /// <param name="reserveShipmentForErpRequest"></param>
+        /// <param name="trackberryVersion"></param>
+        /// <param name="idempotencyKey"></param>
+        private void AfterReserveShipmentForErpDefaultImplementation(IReserveShipmentForErpApiResponse apiResponseLocalVar, string shipmentId, ReserveShipmentForErpRequest reserveShipmentForErpRequest, Option<string> trackberryVersion, Option<string> idempotencyKey)
+        {
+            bool suppressDefaultLog = false;
+            AfterReserveShipmentForErp(ref suppressDefaultLog, apiResponseLocalVar, shipmentId, reserveShipmentForErpRequest, trackberryVersion, idempotencyKey);
+            if (!suppressDefaultLog)
+                Logger.LogInformation(RestLogEvents.ApiRequestCompleted, "{0,-9} | {1} | {2}", (apiResponseLocalVar.DownloadedAt - apiResponseLocalVar.RequestedAt).TotalSeconds, apiResponseLocalVar.StatusCode, apiResponseLocalVar.Path);
+        }
+
+        /// <summary>
+        /// Processes the server response
+        /// </summary>
+        /// <param name="suppressDefaultLog"></param>
+        /// <param name="apiResponseLocalVar"></param>
+        /// <param name="shipmentId"></param>
+        /// <param name="reserveShipmentForErpRequest"></param>
+        /// <param name="trackberryVersion"></param>
+        /// <param name="idempotencyKey"></param>
+        partial void AfterReserveShipmentForErp(ref bool suppressDefaultLog, IReserveShipmentForErpApiResponse apiResponseLocalVar, string shipmentId, ReserveShipmentForErpRequest reserveShipmentForErpRequest, Option<string> trackberryVersion, Option<string> idempotencyKey);
+
+        /// <summary>
+        /// Logs exceptions that occur while retrieving the server response
+        /// </summary>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="shipmentId"></param>
+        /// <param name="reserveShipmentForErpRequest"></param>
+        /// <param name="trackberryVersion"></param>
+        /// <param name="idempotencyKey"></param>
+        private void OnErrorReserveShipmentForErpDefaultImplementation(Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string shipmentId, ReserveShipmentForErpRequest reserveShipmentForErpRequest, Option<string> trackberryVersion, Option<string> idempotencyKey)
+        {
+            bool suppressDefaultLogLocalVar = false;
+            OnErrorReserveShipmentForErp(ref suppressDefaultLogLocalVar, exceptionLocalVar, pathFormatLocalVar, pathLocalVar, shipmentId, reserveShipmentForErpRequest, trackberryVersion, idempotencyKey);
+            if (!suppressDefaultLogLocalVar)
+                Logger.LogError(RestLogEvents.ApiRequestFailed, exceptionLocalVar, "An error occurred while sending the request to the server.");
+        }
+
+        /// <summary>
+        /// A partial method that gives developers a way to provide customized exception handling
+        /// </summary>
+        /// <param name="suppressDefaultLogLocalVar"></param>
+        /// <param name="exceptionLocalVar"></param>
+        /// <param name="pathFormatLocalVar"></param>
+        /// <param name="pathLocalVar"></param>
+        /// <param name="shipmentId"></param>
+        /// <param name="reserveShipmentForErpRequest"></param>
+        /// <param name="trackberryVersion"></param>
+        /// <param name="idempotencyKey"></param>
+        partial void OnErrorReserveShipmentForErp(ref bool suppressDefaultLogLocalVar, Exception exceptionLocalVar, string pathFormatLocalVar, string pathLocalVar, string shipmentId, ReserveShipmentForErpRequest reserveShipmentForErpRequest, Option<string> trackberryVersion, Option<string> idempotencyKey);
+
+        /// <summary>
+        /// Set a shipment aside before entering it in the ERP Use this when more than one computer, server or person could enter the same shipment in the ERP. Reserve it first; only the caller that gets the 201 enters it. Then read &#x60;get_erp_consignment&#x60;: its &#x60;reservation.id&#x60; must be yours, and its &#x60;review_status&#x60; and &#x60;exported_at&#x60; say whether to create a record or update one. Read it again just before saving, and do not save when the reservation is not yours any more (a person can release it), when somebody else recorded an export meanwhile, or when &#x60;figures_version&#x60; changed. Write to the ERP, then call &#x60;record_erp_export&#x60; with the &#x60;reservation_id&#x60;, which ends the reservation. When the ERP does not have the shipment after all, call &#x60;release_erp_reservation&#x60;; &#x60;report_erp_import_failed&#x60; does not release it. When you do not know whether the ERP saved the record, keep the reservation until somebody has looked. It never expires, for that reason: a person can release it on the shipment page in Trackberry. While it is open, the file for the ERP cannot be downloaded in Trackberry either. Reserving is optional, and &#x60;record_erp_export&#x60; works without it. Refusals, each a 400: &#x60;already_reserved&#x60; when somebody has the shipment, you included (the message names the holder); &#x60;already_exported&#x60; when the ERP has it as it is now; &#x60;erp_not_ready&#x60; when an import of it could not be recorded now, for the reasons &#x60;record_erp_export&#x60; gives. A shipment that is &#x60;erp_failed&#x60; can be reserved, to try it again. Send a new &#x60;Idempotency-Key&#x60; for each attempt, and the same one only to repeat a call whose answer was lost: it gives the first answer again while that reservation is open, and a 400 &#x60;reservation_ended&#x60; once it is not. When a shipment is merged into another, the open reservation goes with it and calls naming the old shipment are a 404: a person then settles it on the shipment page. When it is split, the new shipments are reserved for the same holder, and a person releases them. Any member who can write. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_reserved&#x60;.
+        /// </summary>
+        /// <param name="shipmentId">The shipment id (&#x60;shp_&#x60; prefix). An id from another organization, or with another prefix, is a 404.</param>
+        /// <param name="reserveShipmentForErpRequest"></param>
+        /// <param name="trackberryVersion">The API version to build this response for, for example &#x60;2026-10-01&#x60;. Optional: without it the organization&#39;s pinned version is used (and the organization is pinned to the latest version on its first request without the header). Applies to this request only. An unpublished version is a 400 with code &#x60;invalid_version&#x60;. (optional)</param>
+        /// <param name="idempotencyKey">Optional. A key you generate for this request, such as a UUID, so that retrying it after a timeout or a dropped connection does not do it twice. Send the same key with the same request when you retry. For 24 hours, a request with a key this token already used gets the first response again (same status and body) with the header &#x60;Idempotent-Replayed: true&#x60; and the first request&#39;s id in &#x60;Original-Request-Id&#x60;, and nothing is done again. The same key with a different request (another method, path, query, body, uploaded file or API version) is a 400 with code &#x60;idempotency_key_reused&#x60;; while the first request is still running it is a 409 with code &#x60;idempotency_key_in_progress&#x60;. Responses kept are the successes and the 4xx errors other than 409 and 429; after a 5xx, a 409 or a 429 the key is free and the retry runs again, and so does a 400 that asks you to send the same request again later (&#x60;confirmation_too_soon&#x60;). A response over 256 KB is not kept, and a retry gets a 409 with code &#x60;idempotency_response_too_large&#x60;: read the object instead. Keys belong to the token: another token&#39;s key never matches. 1 to 255 printable ASCII characters without spaces, otherwise a 400 with code &#x60;invalid_parameter&#x60;. (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IReserveShipmentForErpApiResponse"/>&gt;</returns>
+        public async Task<IReserveShipmentForErpApiResponse?> ReserveShipmentForErpOrDefaultAsync(string shipmentId, ReserveShipmentForErpRequest reserveShipmentForErpRequest, Option<string> trackberryVersion = default, Option<string> idempotencyKey = default, System.Threading.CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await ReserveShipmentForErpAsync(shipmentId, reserveShipmentForErpRequest, trackberryVersion, idempotencyKey, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Set a shipment aside before entering it in the ERP Use this when more than one computer, server or person could enter the same shipment in the ERP. Reserve it first; only the caller that gets the 201 enters it. Then read &#x60;get_erp_consignment&#x60;: its &#x60;reservation.id&#x60; must be yours, and its &#x60;review_status&#x60; and &#x60;exported_at&#x60; say whether to create a record or update one. Read it again just before saving, and do not save when the reservation is not yours any more (a person can release it), when somebody else recorded an export meanwhile, or when &#x60;figures_version&#x60; changed. Write to the ERP, then call &#x60;record_erp_export&#x60; with the &#x60;reservation_id&#x60;, which ends the reservation. When the ERP does not have the shipment after all, call &#x60;release_erp_reservation&#x60;; &#x60;report_erp_import_failed&#x60; does not release it. When you do not know whether the ERP saved the record, keep the reservation until somebody has looked. It never expires, for that reason: a person can release it on the shipment page in Trackberry. While it is open, the file for the ERP cannot be downloaded in Trackberry either. Reserving is optional, and &#x60;record_erp_export&#x60; works without it. Refusals, each a 400: &#x60;already_reserved&#x60; when somebody has the shipment, you included (the message names the holder); &#x60;already_exported&#x60; when the ERP has it as it is now; &#x60;erp_not_ready&#x60; when an import of it could not be recorded now, for the reasons &#x60;record_erp_export&#x60; gives. A shipment that is &#x60;erp_failed&#x60; can be reserved, to try it again. Send a new &#x60;Idempotency-Key&#x60; for each attempt, and the same one only to repeat a call whose answer was lost: it gives the first answer again while that reservation is open, and a 400 &#x60;reservation_ended&#x60; once it is not. When a shipment is merged into another, the open reservation goes with it and calls naming the old shipment are a 404: a person then settles it on the shipment page. When it is split, the new shipments are reserved for the same holder, and a person releases them. Any member who can write. Needs the &#x60;write&#x60; scope. Recorded in the audit log as &#x60;shipment.erp_reserved&#x60;.
+        /// </summary>
+        /// <exception cref="ApiException">Thrown when fails to make API call</exception>
+        /// <param name="shipmentId">The shipment id (&#x60;shp_&#x60; prefix). An id from another organization, or with another prefix, is a 404.</param>
+        /// <param name="reserveShipmentForErpRequest"></param>
+        /// <param name="trackberryVersion">The API version to build this response for, for example &#x60;2026-10-01&#x60;. Optional: without it the organization&#39;s pinned version is used (and the organization is pinned to the latest version on its first request without the header). Applies to this request only. An unpublished version is a 400 with code &#x60;invalid_version&#x60;. (optional)</param>
+        /// <param name="idempotencyKey">Optional. A key you generate for this request, such as a UUID, so that retrying it after a timeout or a dropped connection does not do it twice. Send the same key with the same request when you retry. For 24 hours, a request with a key this token already used gets the first response again (same status and body) with the header &#x60;Idempotent-Replayed: true&#x60; and the first request&#39;s id in &#x60;Original-Request-Id&#x60;, and nothing is done again. The same key with a different request (another method, path, query, body, uploaded file or API version) is a 400 with code &#x60;idempotency_key_reused&#x60;; while the first request is still running it is a 409 with code &#x60;idempotency_key_in_progress&#x60;. Responses kept are the successes and the 4xx errors other than 409 and 429; after a 5xx, a 409 or a 429 the key is free and the retry runs again, and so does a 400 that asks you to send the same request again later (&#x60;confirmation_too_soon&#x60;). A response over 256 KB is not kept, and a retry gets a 409 with code &#x60;idempotency_response_too_large&#x60;: read the object instead. Keys belong to the token: another token&#39;s key never matches. 1 to 255 printable ASCII characters without spaces, otherwise a 400 with code &#x60;invalid_parameter&#x60;. (optional)</param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns><see cref="Task"/>&lt;<see cref="IReserveShipmentForErpApiResponse"/>&gt;</returns>
+        public async Task<IReserveShipmentForErpApiResponse> ReserveShipmentForErpAsync(string shipmentId, ReserveShipmentForErpRequest reserveShipmentForErpRequest, Option<string> trackberryVersion = default, Option<string> idempotencyKey = default, System.Threading.CancellationToken cancellationToken = default)
+        {
+            UriBuilder uriBuilderLocalVar = new UriBuilder();
+
+            try
+            {
+                ValidateReserveShipmentForErp(shipmentId, reserveShipmentForErpRequest, trackberryVersion, idempotencyKey);
+
+                FormatReserveShipmentForErp(ref shipmentId, reserveShipmentForErpRequest, ref trackberryVersion, ref idempotencyKey);
+
+                using (HttpRequestMessage httpRequestMessageLocalVar = new HttpRequestMessage())
+                {
+                    uriBuilderLocalVar.Host = HttpClient.BaseAddress!.Host;
+                    uriBuilderLocalVar.Port = HttpClient.BaseAddress.Port;
+                    uriBuilderLocalVar.Scheme = HttpClient.BaseAddress.Scheme;
+                    uriBuilderLocalVar.Path = HttpClient.BaseAddress.AbsolutePath == "/"
+                        ? "/shipments/{shipment_id}/erp_reservations"
+                        : string.Concat(HttpClient.BaseAddress.AbsolutePath.TrimEnd('/'), "/shipments/{shipment_id}/erp_reservations");
+                    uriBuilderLocalVar.Path = uriBuilderLocalVar.Path.Replace("%7Bshipment_id%7D", Uri.EscapeDataString(shipmentId.ToString()));
+
+                    httpRequestMessageLocalVar.Content = (reserveShipmentForErpRequest as object) is Trackberry.Client.FileParameter fileParameterLocalVar
+                        ? httpRequestMessageLocalVar.Content = new StreamContent(fileParameterLocalVar.Content)
+                        : httpRequestMessageLocalVar.Content = new StringContent(JsonSerializer.Serialize(reserveShipmentForErpRequest, _jsonSerializerOptions));
+
+                    if (trackberryVersion.IsSet)
+                    {
+                      // Set client side default value of Header Param "Trackberry-Version".                    
+                      if (ClientUtils.IsContentHeader("Trackberry-Version"))
+                      {
+                          httpRequestMessageLocalVar.Content?.Headers.Add("Trackberry-Version", ClientUtils.ParameterToString(trackberryVersion.Value));
+                      }
+                      else
+                      {
+                          httpRequestMessageLocalVar.Headers.Add("Trackberry-Version", ClientUtils.ParameterToString(trackberryVersion.Value));
+                      }
+                    }
+
+                    if (idempotencyKey.IsSet)
+                    {
+                      // Set client side default value of Header Param "Idempotency-Key".                    
+                      if (ClientUtils.IsContentHeader("Idempotency-Key"))
+                      {
+                          httpRequestMessageLocalVar.Content?.Headers.Add("Idempotency-Key", ClientUtils.ParameterToString(idempotencyKey.Value));
+                      }
+                      else
+                      {
+                          httpRequestMessageLocalVar.Headers.Add("Idempotency-Key", ClientUtils.ParameterToString(idempotencyKey.Value));
+                      }
+                    }
+
+                    List<TokenBase> tokenBaseLocalVars = new List<TokenBase>();
+                    httpRequestMessageLocalVar.RequestUri = uriBuilderLocalVar.Uri;
+
+                    BearerToken bearerTokenLocalVar1 = (BearerToken) await BearerTokenProvider.GetAsync(cancellation: cancellationToken).ConfigureAwait(false);
+
+                    tokenBaseLocalVars.Add(bearerTokenLocalVar1);
+
+                    bearerTokenLocalVar1.UseInHeader(httpRequestMessageLocalVar, "");
+
+                    string[] contentTypes = new string[] {
+                        "application/json"
+                    };
+
+                    string? contentTypeLocalVar = ClientUtils.SelectHeaderContentType(contentTypes);
+
+                    if (contentTypeLocalVar != null && httpRequestMessageLocalVar.Content != null)
+                        httpRequestMessageLocalVar.Content.Headers.ContentType = new MediaTypeHeaderValue(contentTypeLocalVar);
+
+                    string[] acceptLocalVars = new string[] {
+                        "application/json"
+                    };
+
+                    IEnumerable<MediaTypeWithQualityHeaderValue> acceptHeaderValuesLocalVar = ClientUtils.SelectHeaderAcceptArray(acceptLocalVars);
+
+                    foreach (var acceptLocalVar in acceptHeaderValuesLocalVar)
+                        httpRequestMessageLocalVar.Headers.Accept.Add(acceptLocalVar);
+
+                    httpRequestMessageLocalVar.Method = HttpMethod.Post;
+
+                    DateTime requestedAtLocalVar = DateTime.UtcNow;
+
+                    using (HttpResponseMessage httpResponseMessageLocalVar = await HttpClient.SendAsync(httpRequestMessageLocalVar, cancellationToken).ConfigureAwait(false))
+                    {
+                        ReserveShipmentForErpApiResponse apiResponseLocalVar;
+
+                        switch ((int)httpResponseMessageLocalVar.StatusCode) {
+                            default: {
+                                string responseContentLocalVar = await httpResponseMessageLocalVar.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                apiResponseLocalVar = new(Logger, httpRequestMessageLocalVar, httpResponseMessageLocalVar, responseContentLocalVar, "/shipments/{shipment_id}/erp_reservations", requestedAtLocalVar, _jsonSerializerOptions);
+
+                                break;
+                            }
+                        }
+
+                        AfterReserveShipmentForErpDefaultImplementation(apiResponseLocalVar, shipmentId, reserveShipmentForErpRequest, trackberryVersion, idempotencyKey);
+
+                        Events.ExecuteOnReserveShipmentForErp(apiResponseLocalVar);
+
+                        if (apiResponseLocalVar.StatusCode == (HttpStatusCode) 429)
+                            foreach(TokenBase tokenBaseLocalVar in tokenBaseLocalVars)
+                                tokenBaseLocalVar.BeginRateLimit();
+
+                        return apiResponseLocalVar;
+                    }
+                }
+            }
+            catch(Exception e)
+            {
+                OnErrorReserveShipmentForErpDefaultImplementation(e, "/shipments/{shipment_id}/erp_reservations", uriBuilderLocalVar.Path, shipmentId, reserveShipmentForErpRequest, trackberryVersion, idempotencyKey);
+                Events.ExecuteOnErrorReserveShipmentForErp(e);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="ReserveShipmentForErpApiResponse"/>
+        /// </summary>
+        public partial class ReserveShipmentForErpApiResponse : Trackberry.Client.ApiResponse, IReserveShipmentForErpApiResponse
+        {
+            /// <summary>
+            /// The logger
+            /// </summary>
+            public ILogger<ShipmentActionsApi> Logger { get; }
+
+            /// <summary>
+            /// The <see cref="ReserveShipmentForErpApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="rawContent"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public ReserveShipmentForErpApiResponse(ILogger<ShipmentActionsApi> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, string rawContent, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, rawContent, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            /// <summary>
+            /// The <see cref="ReserveShipmentForErpApiResponse"/>
+            /// </summary>
+            /// <param name="logger"></param>
+            /// <param name="httpRequestMessage"></param>
+            /// <param name="httpResponseMessage"></param>
+            /// <param name="contentStream"></param>
+            /// <param name="path"></param>
+            /// <param name="requestedAt"></param>
+            /// <param name="jsonSerializerOptions"></param>
+            public ReserveShipmentForErpApiResponse(ILogger<ShipmentActionsApi> logger, System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage, System.IO.Stream contentStream, string path, DateTime requestedAt, System.Text.Json.JsonSerializerOptions jsonSerializerOptions) : base(httpRequestMessage, httpResponseMessage, contentStream, path, requestedAt, jsonSerializerOptions)
+            {
+                Logger = logger;
+                OnCreated(httpRequestMessage, httpResponseMessage);
+            }
+
+            partial void OnCreated(global::System.Net.Http.HttpRequestMessage httpRequestMessage, System.Net.Http.HttpResponseMessage httpResponseMessage);
+
+            /// <summary>
+            /// Returns true if the response is 201 Created
+            /// </summary>
+            /// <returns></returns>
+            public bool IsCreated => 201 == (int)StatusCode;
+
+            /// <summary>
+            /// Deserializes the response if the response is 201 Created
+            /// </summary>
+            /// <returns></returns>
+            public Trackberry.Model.ErpReservation? Created()
+            {
+                bool suppressDefault = false;
+                Trackberry.Model.ErpReservation? result = null;
+                OnCreated(ref suppressDefault, ref result);
+                if (!suppressDefault)
+                    result = DefaultCreated();
+                return result;
+            }
+
+            private Trackberry.Model.ErpReservation? DefaultCreated()
+            {
+                // NOTICE: Consider this AsModel template deprecated. Implement the appropriate partial method instead
+                return IsCreated
+                    ? System.Text.Json.JsonSerializer.Deserialize<Trackberry.Model.ErpReservation>(RawContent, _jsonSerializerOptions)
+                    : null;
+            }
+
+            partial void OnCreated(ref bool suppressDefault, ref Trackberry.Model.ErpReservation? result);
+
+            /// <summary>
+            /// Returns true if the response is 201 Created and the deserialized response is not null
+            /// </summary>
+            /// <param name="result"></param>
+            /// <returns></returns>
+            public bool TryCreated([NotNullWhen(true)]out Trackberry.Model.ErpReservation? result)
             {
                 result = null;
 

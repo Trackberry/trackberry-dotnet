@@ -47,9 +47,10 @@ namespace Trackberry.Model
         /// <param name="collectByCalendars">The public holiday calendars &#x60;collect_by&#x60; was counted with, as ISO codes, the warehouse&#39;s first. Null when &#x60;collect_by&#x60; is null.</param>
         /// <param name="collectBySkipped">What moved &#x60;collect_by&#x60; off the last free day: the days after &#x60;collect_by&#x60;, up to and including the last free day, that could not be used, each with its reason. Empty when &#x60;collect_by&#x60; is the last free day. Null when &#x60;collect_by&#x60; is null.</param>
         /// <param name="daysOff">daysOff</param>
+        /// <param name="emptyReturn">emptyReturn</param>
         /// <param name="expectedCosts">What the shipment&#39;s demurrage, detention, storage and reefer plug-in are expected to cost, per container, from the carrier&#39;s published tariff, the organization&#39;s own terms and the terminal&#39;s tariff. Null when no tariff covers the shipment&#39;s carrier and port.</param>
         [JsonConstructor]
-        public FreeTimeSummary(ObjectEnum @object, string shipmentId, string shipmentReference, bool atRisk, bool termsUnknown, List<FreeTimeClock> demurrage, List<FreeTimeClock> detention, string? transportReference = default, FreeTimeClock? activeClock = default, DateOnly? collectBy = default, int? collectByDaysLeft = default, List<string>? collectByCalendars = default, List<FreeTimeSummaryCollectBySkippedInner>? collectBySkipped = default, FreeTimeSummaryDaysOff? daysOff = default, ExpectedCosts? expectedCosts = default)
+        public FreeTimeSummary(ObjectEnum @object, string shipmentId, string shipmentReference, bool atRisk, bool termsUnknown, List<FreeTimeClock> demurrage, List<FreeTimeClock> detention, string? transportReference = default, FreeTimeClock? activeClock = default, DateOnly? collectBy = default, int? collectByDaysLeft = default, List<string>? collectByCalendars = default, List<FreeTimeSummaryCollectBySkippedInner>? collectBySkipped = default, FreeTimeSummaryDaysOff? daysOff = default, FreeTimeSummaryEmptyReturn? emptyReturn = default, ExpectedCosts? expectedCosts = default)
         {
             Object = @object;
             ShipmentId = shipmentId;
@@ -65,6 +66,7 @@ namespace Trackberry.Model
             CollectByCalendars = collectByCalendars;
             CollectBySkipped = collectBySkipped;
             DaysOff = daysOff;
+            EmptyReturn = emptyReturn;
             ExpectedCosts = expectedCosts;
             OnCreated();
         }
@@ -238,6 +240,12 @@ namespace Trackberry.Model
         public FreeTimeSummaryDaysOff? DaysOff { get; set; }
 
         /// <summary>
+        /// Gets or Sets EmptyReturn
+        /// </summary>
+        [JsonPropertyName("empty_return")]
+        public FreeTimeSummaryEmptyReturn? EmptyReturn { get; set; }
+
+        /// <summary>
         /// What the shipment&#39;s demurrage, detention, storage and reefer plug-in are expected to cost, per container, from the carrier&#39;s published tariff, the organization&#39;s own terms and the terminal&#39;s tariff. Null when no tariff covers the shipment&#39;s carrier and port.
         /// </summary>
         /// <value>What the shipment&#39;s demurrage, detention, storage and reefer plug-in are expected to cost, per container, from the carrier&#39;s published tariff, the organization&#39;s own terms and the terminal&#39;s tariff. Null when no tariff covers the shipment&#39;s carrier and port.</value>
@@ -272,6 +280,7 @@ namespace Trackberry.Model
             sb.Append("  CollectByCalendars: ").Append(CollectByCalendars).Append("\n");
             sb.Append("  CollectBySkipped: ").Append(CollectBySkipped).Append("\n");
             sb.Append("  DaysOff: ").Append(DaysOff).Append("\n");
+            sb.Append("  EmptyReturn: ").Append(EmptyReturn).Append("\n");
             sb.Append("  ExpectedCosts: ").Append(ExpectedCosts).Append("\n");
             sb.Append("  AdditionalProperties: ").Append(AdditionalProperties).Append("\n");
             sb.Append("}\n");
@@ -325,6 +334,7 @@ namespace Trackberry.Model
             Option<List<string>?> collectByCalendars = default;
             Option<List<FreeTimeSummaryCollectBySkippedInner>?> collectBySkipped = default;
             Option<FreeTimeSummaryDaysOff?> daysOff = default;
+            Option<FreeTimeSummaryEmptyReturn?> emptyReturn = default;
             Option<ExpectedCosts?> expectedCosts = default;
 
             while (utf8JsonReader.Read())
@@ -391,6 +401,9 @@ namespace Trackberry.Model
                         case "days_off":
                             daysOff = new Option<FreeTimeSummaryDaysOff?>(JsonSerializer.Deserialize<FreeTimeSummaryDaysOff>(ref utf8JsonReader, jsonSerializerOptions));
                             break;
+                        case "empty_return":
+                            emptyReturn = new Option<FreeTimeSummaryEmptyReturn?>(JsonSerializer.Deserialize<FreeTimeSummaryEmptyReturn>(ref utf8JsonReader, jsonSerializerOptions));
+                            break;
                         case "expected_costs":
                             expectedCosts = new Option<ExpectedCosts?>(JsonSerializer.Deserialize<ExpectedCosts>(ref utf8JsonReader, jsonSerializerOptions));
                             break;
@@ -442,6 +455,9 @@ namespace Trackberry.Model
             if (!daysOff.IsSet)
                 throw new JsonException("Property is required for class FreeTimeSummary: days_off.");
 
+            if (!emptyReturn.IsSet)
+                throw new JsonException("Property is required for class FreeTimeSummary: empty_return.");
+
             if (!expectedCosts.IsSet)
                 throw new JsonException("Property is required for class FreeTimeSummary: expected_costs.");
 
@@ -466,7 +482,7 @@ namespace Trackberry.Model
             if (detention.IsSet && detention.Value == null)
                 throw new JsonException("Property is not nullable for class FreeTimeSummary: detention.");
 
-            return new FreeTimeSummary(varObject.Value!.Value!, shipmentId.Value!, shipmentReference.Value!, atRisk.Value!.Value!, termsUnknown.Value!.Value!, demurrage.Value!, detention.Value!, transportReference.Value!, activeClock.Value!, collectBy.Value!, collectByDaysLeft.Value!, collectByCalendars.Value!, collectBySkipped.Value!, daysOff.Value!, expectedCosts.Value!);
+            return new FreeTimeSummary(varObject.Value!.Value!, shipmentId.Value!, shipmentReference.Value!, atRisk.Value!.Value!, termsUnknown.Value!.Value!, demurrage.Value!, detention.Value!, transportReference.Value!, activeClock.Value!, collectBy.Value!, collectByDaysLeft.Value!, collectByCalendars.Value!, collectBySkipped.Value!, daysOff.Value!, emptyReturn.Value!, expectedCosts.Value!);
         }
 
         /// <summary>
@@ -551,6 +567,13 @@ namespace Trackberry.Model
             }
             else
                 writer.WriteNull("days_off");
+            if (freeTimeSummary.EmptyReturn != null)
+            {
+                writer.WritePropertyName("empty_return");
+                JsonSerializer.Serialize(writer, freeTimeSummary.EmptyReturn, jsonSerializerOptions);
+            }
+            else
+                writer.WriteNull("empty_return");
             if (freeTimeSummary.ExpectedCosts != null)
             {
                 writer.WritePropertyName("expected_costs");

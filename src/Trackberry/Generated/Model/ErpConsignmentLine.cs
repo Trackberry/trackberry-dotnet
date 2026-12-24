@@ -50,7 +50,7 @@ namespace Trackberry.Model
         /// <param name="calibre">The size or calibre, as the packing list writes it.</param>
         /// <param name="qualityCategory">The quality class, such as &#x60;Class I&#x60;.</param>
         /// <param name="packFormat">The pack, such as &#x60;4 kg&#x60;.</param>
-        /// <param name="brand">The brand or label printed on the box, as the packing list gives it.</param>
+        /// <param name="brand">The brand or label printed on the box, in the spelling of the organization&#39;s brand list when that knows it, otherwise as the packing list gives it.</param>
         /// <param name="ggn">The GLOBALG.A.P. number of the grower.</param>
         /// <param name="organic">True when the packing list gives the line as organic, false when it is read as conventional (a list that does not mark the produce organic is). A line with neither takes the shipment&#39;s status when every line that has one agrees. Null when that is unknown.</param>
         /// <param name="boxCount">The boxes on this line.</param>
@@ -413,9 +413,9 @@ namespace Trackberry.Model
         public string? PackFormat { get; set; }
 
         /// <summary>
-        /// The brand or label printed on the box, as the packing list gives it.
+        /// The brand or label printed on the box, in the spelling of the organization&#39;s brand list when that knows it, otherwise as the packing list gives it.
         /// </summary>
-        /// <value>The brand or label printed on the box, as the packing list gives it.</value>
+        /// <value>The brand or label printed on the box, in the spelling of the organization&#39;s brand list when that knows it, otherwise as the packing list gives it.</value>
         [JsonPropertyName("brand")]
         public string? Brand { get; set; }
 

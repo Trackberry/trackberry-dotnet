@@ -289,6 +289,10 @@ namespace Trackberry.Client
                 return ErpImportRetry.ObjectEnumToJsonValue(erpImportRetryObjectEnum);
             if (obj is ErpImportRetry.NextStepEnum erpImportRetryNextStepEnum)
                 return ErpImportRetry.NextStepEnumToJsonValue(erpImportRetryNextStepEnum);
+            if (obj is ErpReservation.ObjectEnum erpReservationObjectEnum)
+                return ErpReservation.ObjectEnumToJsonValue(erpReservationObjectEnum);
+            if (obj is ErpReservation.ReleaseReasonEnum erpReservationReleaseReasonEnum)
+                return ErpReservation.ReleaseReasonEnumToJsonValue(erpReservationReleaseReasonEnum);
             if (obj is ErrorError.TypeEnum errorErrorTypeEnum)
                 return ErrorError.TypeEnumToJsonValue(errorErrorTypeEnum);
             if (obj is ErrorError.CodeEnum errorErrorCodeEnum)
@@ -369,6 +373,8 @@ namespace Trackberry.Client
                 return FreeTimeSummary.ObjectEnumToJsonValue(freeTimeSummaryObjectEnum);
             if (obj is FreeTimeSummaryCollectBySkippedInner.ReasonEnum freeTimeSummaryCollectBySkippedInnerReasonEnum)
                 return FreeTimeSummaryCollectBySkippedInner.ReasonEnumToJsonValue(freeTimeSummaryCollectBySkippedInnerReasonEnum);
+            if (obj is FreeTimeSummaryEmptyReturn.UnloadingModeEnum freeTimeSummaryEmptyReturnUnloadingModeEnum)
+                return FreeTimeSummaryEmptyReturn.UnloadingModeEnumToJsonValue(freeTimeSummaryEmptyReturnUnloadingModeEnum);
             if (obj is FreeTimeSummaryList.ObjectEnum freeTimeSummaryListObjectEnum)
                 return FreeTimeSummaryList.ObjectEnumToJsonValue(freeTimeSummaryListObjectEnum);
             if (obj is FreeTimeTariff.ObjectEnum freeTimeTariffObjectEnum)
@@ -519,6 +525,8 @@ namespace Trackberry.Client
                 return SetPackingLineValuesRequest.FieldEnumToJsonValue(setPackingLineValuesRequestFieldEnum);
             if (obj is ShareLink.ObjectEnum shareLinkObjectEnum)
                 return ShareLink.ObjectEnumToJsonValue(shareLinkObjectEnum);
+            if (obj is ShareLink.AudienceEnum shareLinkAudienceEnum)
+                return ShareLink.AudienceEnumToJsonValue(shareLinkAudienceEnum);
             if (obj is ShareLinkList.ObjectEnum shareLinkListObjectEnum)
                 return ShareLinkList.ObjectEnumToJsonValue(shareLinkListObjectEnum);
             if (obj is Shipment.ObjectEnum shipmentObjectEnum)
@@ -691,6 +699,8 @@ namespace Trackberry.Client
                 return Warehouse.ObjectEnumToJsonValue(warehouseObjectEnum);
             if (obj is Warehouse.OpenDaysEnum warehouseOpenDaysEnum)
                 return Warehouse.OpenDaysEnumToJsonValue(warehouseOpenDaysEnum);
+            if (obj is Warehouse.UnloadingModeEnum warehouseUnloadingModeEnum)
+                return Warehouse.UnloadingModeEnumToJsonValue(warehouseUnloadingModeEnum);
             if (obj is WarehouseClosure.ObjectEnum warehouseClosureObjectEnum)
                 return WarehouseClosure.ObjectEnumToJsonValue(warehouseClosureObjectEnum);
             if (obj is WarehouseClosureList.ObjectEnum warehouseClosureListObjectEnum)

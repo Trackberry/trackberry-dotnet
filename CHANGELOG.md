@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org): tag `v0.1.0` publishes `0.1.0` to NuGet. Below 1.0, a minor version adds or changes generated code and a patch version only fixes; from 1.0, a major version is a breaking change or a new pinned API version. Each entry names the API version the release pins; a release that moves the pin to a new API version says "breaking" at the top.
 
+## 0.3.0 (unreleased)
+
+API version `2026-10-01`. Targets .NET 10 (`net10.0`).
+
+- ERP reservations: `ReserveShipmentForErpAsync` sets a shipment aside before you enter it in the ERP, so that a second computer does not enter it too, and `ReleaseErpReservationAsync` gives it back. `RecordErpExportRequest` takes a `ReservationId`, which ends the reservation, and `ErpConsignment` and `ErpExport` have `Reservation`, the one that is open.
+- Also regenerated from the API as it is now: a warehouse's delivery instructions, transit times and unloading mode, and new fields on the free time summary, share links and packing lines.
+
 ## 0.2.1 (2026-12-23)
 
 API version `2026-10-01`. Targets .NET 10 (`net10.0`).

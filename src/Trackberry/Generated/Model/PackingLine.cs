@@ -44,7 +44,7 @@ namespace Trackberry.Model
         /// <param name="calibre">The size grade of the produce.</param>
         /// <param name="qualityCategory">The quality class, such as &#x60;Class I&#x60;.</param>
         /// <param name="packFormat">How the produce is packed, for example a carton size.</param>
-        /// <param name="label">The brand or label printed on the packaging.</param>
+        /// <param name="label">The brand or label printed on the packaging, in the spelling of the organization&#39;s brand list when that knows it.</param>
         /// <param name="ggn">The GLOBALG.A.P. Number (GGN) of the producer, when stated.</param>
         /// <param name="comment">Remarks the packing list gives for this line, as written, often about how it is packed or labelled.</param>
         /// <param name="boxCount">Number of boxes on this line.</param>
@@ -226,9 +226,9 @@ namespace Trackberry.Model
         public string? PackFormat { get; set; }
 
         /// <summary>
-        /// The brand or label printed on the packaging.
+        /// The brand or label printed on the packaging, in the spelling of the organization&#39;s brand list when that knows it.
         /// </summary>
-        /// <value>The brand or label printed on the packaging.</value>
+        /// <value>The brand or label printed on the packaging, in the spelling of the organization&#39;s brand list when that knows it.</value>
         [JsonPropertyName("label")]
         public string? Label { get; set; }
 

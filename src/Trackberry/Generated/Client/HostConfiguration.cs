@@ -110,6 +110,7 @@ namespace Trackberry.Client
             _jsonOptions.Converters.Add(new ErpImportReportJsonConverter());
             _jsonOptions.Converters.Add(new ErpImportReportListJsonConverter());
             _jsonOptions.Converters.Add(new ErpImportRetryJsonConverter());
+            _jsonOptions.Converters.Add(new ErpReservationJsonConverter());
             _jsonOptions.Converters.Add(new ErrorJsonConverter());
             _jsonOptions.Converters.Add(new ErrorErrorJsonConverter());
             _jsonOptions.Converters.Add(new EtaRevisionJsonConverter());
@@ -141,6 +142,7 @@ namespace Trackberry.Client
             _jsonOptions.Converters.Add(new FreeTimeSummaryDaysOffJsonConverter());
             _jsonOptions.Converters.Add(new FreeTimeSummaryDaysOffDaysInnerJsonConverter());
             _jsonOptions.Converters.Add(new FreeTimeSummaryDaysOffWaitingCostJsonConverter());
+            _jsonOptions.Converters.Add(new FreeTimeSummaryEmptyReturnJsonConverter());
             _jsonOptions.Converters.Add(new FreeTimeSummaryListJsonConverter());
             _jsonOptions.Converters.Add(new FreeTimeTariffJsonConverter());
             _jsonOptions.Converters.Add(new FreeTimeTariffIncludedInnerJsonConverter());
@@ -201,6 +203,7 @@ namespace Trackberry.Client
             _jsonOptions.Converters.Add(new RequestDocumentCorrectionRequestJsonConverter());
             _jsonOptions.Converters.Add(new RequestSupplierDocumentRequestJsonConverter());
             _jsonOptions.Converters.Add(new RequestSupplierDocumentsRequestJsonConverter());
+            _jsonOptions.Converters.Add(new ReserveShipmentForErpRequestJsonConverter());
             _jsonOptions.Converters.Add(new RunAutomationOnExistingRequestJsonConverter());
             _jsonOptions.Converters.Add(new SandboxChecklistJsonConverter());
             _jsonOptions.Converters.Add(new SandboxChecklistProductionStepsInnerJsonConverter());
@@ -310,7 +313,9 @@ namespace Trackberry.Client
             _jsonOptions.Converters.Add(new WarehouseClosureListJsonConverter());
             _jsonOptions.Converters.Add(new WarehouseDeliveryDayJsonConverter());
             _jsonOptions.Converters.Add(new WarehouseDeliveryDaysJsonConverter());
+            _jsonOptions.Converters.Add(new WarehouseDeliveryInstructionsJsonConverter());
             _jsonOptions.Converters.Add(new WarehouseListJsonConverter());
+            _jsonOptions.Converters.Add(new WarehouseTransitTimesInnerJsonConverter());
             _jsonOptions.Converters.Add(new WebhookDeliveryJsonConverter());
             _jsonOptions.Converters.Add(new WebhookDeliveryListJsonConverter());
             _jsonOptions.Converters.Add(new WebhookEndpointJsonConverter());
