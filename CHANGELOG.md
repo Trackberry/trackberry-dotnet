@@ -2,11 +2,15 @@
 
 Versions follow [semantic versioning](https://semver.org): tag `v0.1.0` publishes `0.1.0` to NuGet. Below 1.0, a minor version adds or changes generated code and a patch version only fixes; from 1.0, a major version is a breaking change or a new pinned API version. Each entry names the API version the release pins; a release that moves the pin to a new API version says "breaking" at the top.
 
-## Unreleased
+## 0.4.0 (2026-12-26)
+
+API version `2026-10-01`. Targets .NET 10 (`net10.0`).
 
 - ERP setups: `client.ErpSetups` keeps how an integration fills in an ERP's screens and shares it between an organization's computers (`ListErpSetupsAsync`, `GetErpSetupAsync`, `CreateErpSetupAsync`, `UpdateErpSetupAsync`). Every version is kept.
 - ERP forms: `client.ErpForms` has a picture of one page of an ERP's entry form read by AI, which says which control takes which value (`CreateErpFormReadingAsync`, then `GetErpFormReadingAsync` until it is no longer pending). A person must check the matches before anything is entered.
 - Also regenerated from the API as it is now: `SavedView.PageEnum.TradingView`, and the error codes added since.
+- Recompile against this version, and store the enums by name: the new members sit between the old ones, so the numbers behind `ErrorError.CodeEnum` and `SavedView.PageEnum` have moved. An assembly built against 0.3.0 would match the wrong member.
+- A large setup (over about 256 KB) whose answer is lost on the way can fail its automatic retry with `idempotency_response_too_large` although it was saved: list the setups before you send it again.
 
 ## 0.3.0 (2026-12-24)
 

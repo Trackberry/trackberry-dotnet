@@ -41,6 +41,8 @@ public class ErpSetupsAndFormsTests
         await client.ErpSetups.GetErpSetupAsync(listed.Id, version: 1);
 
         Assert.Equal(HttpMethod.Patch, fake.Requests[1].Method);
+        // Without it, a colleague's newer version would be overwritten.
+        Assert.Equal(listed.VarVersion, (int)JsonNode.Parse(fake.Requests[1].Body!)!["base_version"]!);
         Assert.EndsWith($"/erp_setups/{listed.Id}?version=1", fake.Requests[2].Uri.ToString());
     }
 
