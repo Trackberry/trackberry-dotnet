@@ -4,7 +4,7 @@
     "title": "Trackberry API",
     "version": "2026-10-01",
     "summary": "JSON API for Trackberry shipments, tracking, free time, alerts, checks, documents and packing lists, with writes for customer tracking links, document uploads, pre-allocations, shipment notes, shipment fields and warehouse closures.",
-    "description": "The Trackberry API gives a customer's own scripts, BI tools, ERPs and coding agents access to the\nshipments of one organization: shipment details, containers, tracking events, ETA history,\ndemurrage and detention clocks, open monitoring alerts, document checks, documents, the data\nextracted from documents, and packing lists with pallets and lines.\n\nIt is **mostly read-only**: most endpoints are a `GET`. The writes include creating and\nrevoking a customer's tracking link (`create_shipment_share_link`, `revoke_share_link`), uploading a document for\nextraction (`upload_document`), filing, moving, replacing, restoring, recategorizing, reparsing and deleting a\ndocument (`set_document_relevance`, `move_document`, `replace_document`, `restore_document`,\n`recategorize_document`, `reparse_document`, `delete_document`), pre-allocating boxes to a customer (`create_packing_line_preallocation`,\n`update_preallocation`, `delete_preallocation`), writing a shipment's notes (`append_shipment_note`,\n`replace_shipment_notes`), correcting a shipment's low-risk fields (`update_shipment`) and adding or removing\nwarehouse closures (`create_warehouse_closure`, `delete_warehouse_closure`), among others. Every\nendpoint that is not a `GET` is a write and needs a token with the `write` scope (a 403 `insufficient_scope`\notherwise), an ERP sandbox's `simulate_shipment_event` included. It sends no CORS headers (it is for\nservers and scripts, not browsers).\nTo be called when something changes instead of polling, set up signed webhooks: the events and\ntheir payloads are under `webhooks` below, and the guide is at /learn/docs/guides/webhooks.\n\n## When to use which endpoint\n\n- Find shipments: `list_shipments` (filter by text, status, label, archived flag, creation time or ETA).\n- Everything about one shipment: `get_shipment`, then `get_shipment_timeline` for tracking events and ETA\n  revisions, `get_shipment_map` for the route, vessel position and track to draw on a map, `get_shipment_free_time` for demurrage and detention, `list_shipment_documents` and\n  `list_shipment_packing_lists` for paperwork.\n- One document: `get_document` for its details, `get_document_data` for the data extracted from it and\n  `download_document_file` to download the file itself.\n- Turn a loading sheet, packing list, invoice or bill of lading into data, tracked or not: `upload_document`,\n  then `get_document_data` once `get_document` says `data_available` is true (or wait for the `document.processed` webhook).\n- Suppliers, forwarders and customers: `list_companies` (search by name or any spelling) and `get_company`;\n  pass a company id as `supplier`, `forwarder` or `customer` to `list_shipments`.\n- What needs attention now: `list_alerts` (open monitoring alerts), `list_checks` (failed and warning\n  document checks) and `list_free_time_at_risk` (containers close to or past their free time).\n- Give one of your customers a tracking link for a shipment: `create_shipment_share_link` (send the\n  customer's own order number as `customer_reference`; asking again for the same one returns the same\n  link). List a shipment's links with `list_shipment_share_links`, read one with `get_share_link` and\n  switch one off with `revoke_share_link`.\n- Set boxes aside for a customer: `list_shipment_preallocations` to see what is taken (and\n  `preallocated_boxes` on each line of `list_shipment_packing_lists` to see what is free), then\n  `create_packing_line_preallocation`, `update_preallocation` and `delete_preallocation`.\n- Correct a shipment's reference, ERP reference, consignor, delivery place, dates, load type or forwarder details:\n  `update_shipment`; the answer lists what changed.\n- Tell Trackberry the warehouse is shut (or open against its calendar): `create_warehouse_closure`, undone\n  with `delete_warehouse_closure`; read them with `list_warehouse_closures`.\n- Leave a note on a shipment: `append_shipment_note` adds a paragraph and never overwrites a colleague's\n  text; `replace_shipment_notes` replaces the whole text.\n- Which organization and API version a token is bound to: `get_organization`.\n- Load data into Power BI, Excel or another BI tool: `list_feed_shipments`, `list_feed_events` and\n  `list_feed_kpis` return whole flat tables (see \"BI feeds\" below).\n\n## Authentication\n\nSend a token in the `Authorization` header: `Authorization: Bearer tb_...`. A token is `tb_` followed by\n40 letters and digits. A member of the organization creates it under Settings, API & webhooks, and it is shown\nonce. A token belongs to one user and one organization and can read what that user can read in that\norganization. A token has the `read` scope, or `read` and `write`; `write` is chosen at creation and lets\nit call every endpoint that is not a `GET` (the writes, an ERP sandbox's simulations included), and only while\nits owner is not a read-only member. It expires after 30 days, 90 days, 1 year or never (chosen at creation), stops working when\nrevoked, and stops working when the user leaves the organization. The organization is implied by the token:\nthere is no organization slug in any URL. The only endpoint that needs no token is `get_openapi_document`.\n\n## Versioning\n\nThe API is versioned. A version is named after its release day, for example `2026-10-01`, and this\ndocument describes the latest one (`info.version`). An organization is pinned to the latest version on its\nfirst request that has no `Trackberry-Version` header, and every later response has that shape until an\norganization admin moves the pin forward in settings. To try another published version, send\n`Trackberry-Version: <version>` on a request: it applies to that request only and does not change the pin.\nAn unknown version is a 400 with code `invalid_version`. Responses carry a `Trackberry-Version` header with\nthe version they were built for.\n\nAdditive changes never create a new version: new endpoints, new fields, new optional parameters and new\nvalues in a documented enum are added to every version. **Clients must ignore unknown fields** (every\nobject here sets `additionalProperties: true`) and should not fail on an enum value they do not know.\nRemoving or renaming a field, changing a type, unit or meaning, or changing a default filter is a breaking\nchange and only ever ships as a new version.\n\n## IDs\n\nObject ids are strings shaped `<prefix>_<integer>`, for example `shp_812`. The prefix names the kind of\nobject: `org` organization, `tok` API token, `shp` shipment, `ctr` container, `lbl` label, `leg` shipment\nleg, `evt` tracking event, `eta` ETA revision, `alr` monitoring alert, `chk` shipment check, `doc` document,\n`pkl` packing list, `plt` pallet, `pln` packing line, `shl` customer link, `pre` pre-allocation, `whs` warehouse, `wcl` warehouse closure. Treat ids as opaque and pass them back exactly as\nreceived. An id with the wrong prefix or from another organization in a path is a 404; a malformed id given\nas a query parameter is a 400.\n\n## Lists and paging\n\nList endpoints return `{ \"object\": \"list\", \"data\": [...], \"has_more\": boolean }`. Lists that can grow\n(`list_shipments`, `list_alerts`, `list_checks`, `list_companies`, `list_shipment_share_links`) are ordered by id, newest first, and use keyset paging:\n`limit` (1 to 100, default 25) and `starting_after`, the `id` of the last item of the previous page. Keep\npaging while `has_more` is true. Items that arrive while you page cause no gaps and no repeats. Lists\nbounded by one shipment or one population (documents, packing lists, free time at risk) are not paged and\nalways have `has_more: false`. Filters that take several values take them as one comma-separated value,\nfor example `status=in_transit,arrived`.\n\n## Formats\n\nTimestamps are UTC ISO 8601 with a `Z` suffix (`2026-09-29T14:03:00Z`); the only exception is\n`occurred_at_local`, which keeps the local offset of the place the event happened. Calendar days are\n`YYYY-MM-DD`. Query parameters that take a time accept either a full date-time or a bare date (midnight\nUTC). Weights are kilograms, temperatures are degrees Celsius, statuses are lowercase snake_case strings.\nA field with no value is always present and `null`, never omitted; empty lists are `[]`. A path may end in\n`.json`; any other extension is a 404, except on the three BI feeds, which also take `.csv`. Unknown query\nparameters are ignored.\n\n## BI feeds\n\n`list_feed_shipments`, `list_feed_events` and `list_feed_kpis` (paths under `/feed`) return a whole table\nin one response instead of a paged list, as CSV (`.csv`) or JSON (`.json`, the default). They use the same\nBearer token, so Power BI's Web connector can call them with an `Authorization` header and refresh on a\nschedule. Column names are `snake_case` and stable; new columns are only ever added at the end. In JSON the\nbody is `{ \"object\": \"feed\", \"name\", \"columns\", \"data\" }`, `data` being one flat object per row. In CSV the\nfirst line is the header. Dates are ISO 8601; empty cells are `null` in JSON. The response is streamed, so\nlarge organizations are fine. A CSV cell that would run as a formula in a spreadsheet (it starts with `=`,\n`+`, `-` or `@`, the full-width forms included) is written with a leading apostrophe, and line breaks\ninside a cell become spaces. CSV starts with a UTF-8 byte order mark. Prefer JSON for Power BI: numbers\narrive typed and no locale can misread a decimal point. The token goes in the header only: a token in a\nURL would end up in logs and browser history.\n\nFeeds are heavy, so each organization runs one at a time (a second request while one is running is a 429\nwith code `feed_in_progress` and a `Retry-After` header) and a token may request at most 6 feeds a minute.\nA failure while a feed is streaming ends the connection abnormally, which a client sees as an error and\nnot as a short table. Power BI ignores columns added later until its query is edited.\n\n## Errors\n\nEvery error has the same body, `{ \"error\": { \"type\", \"code\", \"message\", \"param\" } }`, with `param` naming\nthe offending parameter or header when there is one and `null` otherwise. Branch on `code`, show `message`\nto people. Requests with a body send it as JSON with `Content-Type: application/json`\n(`create_shipment_share_link`, `create_packing_line_preallocation`, `update_preallocation`,\n`append_shipment_note`, `replace_shipment_notes`, `update_shipment`, `create_warehouse_closure`, `set_document_relevance`, `move_document`, `recategorize_document`), except\n`upload_document` and `replace_document`, which are `multipart/form-data`.\n\n## Retrying writes\n\nEvery request that is not a `GET` takes an optional `Idempotency-Key` header: a key you generate, such as a\nUUID. Retry a write that timed out with the same key and the same request, and you get the first response\nagain, marked `Idempotent-Replayed: true`, instead of doing the write twice. Keys last 24 hours and belong\nto the token. The same key with a different request is a 400 (`idempotency_key_reused`), and a retry while\nthe first request is still running is a 409 (`idempotency_key_in_progress`). `track_shipment` (where the\nkey is required), `upload_document` and `simulate_shipment_event` keep their own handling of the key, shared\nby the organization's tokens and without the `Idempotent-Replayed` header: their descriptions say how.\nSo do `send_webhook_test_event` and `redeliver_webhook_delivery`, whose key is kept on the delivery it made,\nper endpoint, for as long as the delivery (30 days).\nA replayed request still counts toward the rate limits.\n\n## Rate limits\n\n600 requests per 5 minutes per token, 1,200 per 5 minutes per IP address across all tokens, and 30 per\n5 minutes per IP address for requests that carry no token (this includes `get_openapi_document`), and\n120 uploads (`upload_document`, `replace_document`) an hour per token, and 10 re-readings\n(`recategorize_document`, `reparse_document`) an hour per token. Past a\nlimit the response is a 429 with a `Retry-After` header giving the seconds to wait.\n\n## Support\n\nEmail support@trackberry.com with what you are building if a missing capability blocks you.\n",
+    "description": "The Trackberry API gives a customer's own scripts, BI tools, ERPs and coding agents access to the\nshipments of one organization: shipment details, containers, tracking events, ETA history,\ndemurrage and detention clocks, open monitoring alerts, document checks, documents, the data\nextracted from documents, and packing lists with pallets and lines.\n\nIt is **mostly read-only**: most endpoints are a `GET`. The writes include creating and\nrevoking a customer's tracking link (`create_shipment_share_link`, `revoke_share_link`), uploading a document for\nextraction (`upload_document`), filing, moving, replacing, restoring, recategorizing, reparsing and deleting a\ndocument (`set_document_relevance`, `move_document`, `replace_document`, `restore_document`,\n`recategorize_document`, `reparse_document`, `delete_document`), pre-allocating boxes to a customer (`create_packing_line_preallocation`,\n`update_preallocation`, `delete_preallocation`), writing a shipment's notes (`append_shipment_note`,\n`replace_shipment_notes`), correcting a shipment's low-risk fields (`update_shipment`) and adding or removing\nwarehouse closures (`create_warehouse_closure`, `delete_warehouse_closure`), among others. Every\nendpoint that is not a `GET` is a write and needs a token with the `write` scope (a 403 `insufficient_scope`\notherwise), an ERP sandbox's `simulate_shipment_event` included. It sends no CORS headers (it is for\nservers and scripts, not browsers).\nTo be called when something changes instead of polling, set up signed webhooks: the events and\ntheir payloads are under `webhooks` below, and the guide is at /learn/docs/guides/webhooks.\n\n## When to use which endpoint\n\n- Find shipments: `list_shipments` (filter by text, status, label, archived flag, creation time or ETA).\n- Everything about one shipment: `get_shipment`, then `get_shipment_timeline` for tracking events and ETA\n  revisions, `get_shipment_map` for the route, vessel position and track to draw on a map, `get_shipment_free_time` for demurrage and detention, `list_shipment_documents` and\n  `list_shipment_packing_lists` for paperwork.\n- One document: `get_document` for its details, `get_document_data` for the data extracted from it and\n  `download_document_file` to download the file itself.\n- Turn a loading sheet, packing list, invoice or bill of lading into data, tracked or not: `upload_document`,\n  then `get_document_data` once `get_document` says `data_available` is true (or wait for the `document.processed` webhook).\n- Suppliers, forwarders and customers: `list_companies` (search by name or any spelling) and `get_company`;\n  pass a company id as `supplier`, `forwarder` or `customer` to `list_shipments`.\n- What needs attention now: `list_alerts` (open monitoring alerts), `list_checks` (failed and warning\n  document checks) and `list_free_time_at_risk` (containers close to or past their free time).\n- Give one of your customers a tracking link for a shipment: `create_shipment_share_link` (send the\n  customer's own order number as `customer_reference`; asking again for the same one returns the same\n  link). List a shipment's links with `list_shipment_share_links`, read one with `get_share_link` and\n  switch one off with `revoke_share_link`.\n- Set boxes aside for a customer: `list_shipment_preallocations` to see what is taken (and\n  `preallocated_boxes` on each line of `list_shipment_packing_lists` to see what is free), then\n  `create_packing_line_preallocation`, `update_preallocation` and `delete_preallocation`.\n- Correct a shipment's reference, ERP reference, consignor, delivery place, dates, load type or forwarder details:\n  `update_shipment`; the answer lists what changed.\n- Tell Trackberry the warehouse is shut (or open against its calendar): `create_warehouse_closure`, undone\n  with `delete_warehouse_closure`; read them with `list_warehouse_closures`.\n- Leave a note on a shipment: `append_shipment_note` adds a paragraph and never overwrites a colleague's\n  text; `replace_shipment_notes` replaces the whole text.\n- Share how an integration fills an ERP's screens between an organization's computers: `list_erp_setups`,\n  `get_erp_setup`, `create_erp_setup` and `update_erp_setup`, every version kept.\n- Which organization and API version a token is bound to: `get_organization`.\n- Load data into Power BI, Excel or another BI tool: `list_feed_shipments`, `list_feed_events` and\n  `list_feed_kpis` return whole flat tables (see \"BI feeds\" below).\n\n## Authentication\n\nSend a token in the `Authorization` header: `Authorization: Bearer tb_...`. A token is `tb_` followed by\n40 letters and digits. A member of the organization creates it under Settings, API & webhooks, and it is shown\nonce. A token belongs to one user and one organization and can read what that user can read in that\norganization. A token has the `read` scope, or `read` and `write`; `write` is chosen at creation and lets\nit call every endpoint that is not a `GET` (the writes, an ERP sandbox's simulations included), and only while\nits owner is not a read-only member. It expires after 30 days, 90 days, 1 year or never (chosen at creation), stops working when\nrevoked, and stops working when the user leaves the organization. The organization is implied by the token:\nthere is no organization slug in any URL. The only endpoint that needs no token is `get_openapi_document`.\n\n## Versioning\n\nThe API is versioned. A version is named after its release day, for example `2026-10-01`, and this\ndocument describes the latest one (`info.version`). An organization is pinned to the latest version on its\nfirst request that has no `Trackberry-Version` header, and every later response has that shape until an\norganization admin moves the pin forward in settings. To try another published version, send\n`Trackberry-Version: <version>` on a request: it applies to that request only and does not change the pin.\nAn unknown version is a 400 with code `invalid_version`. Responses carry a `Trackberry-Version` header with\nthe version they were built for.\n\nAdditive changes never create a new version: new endpoints, new fields, new optional parameters and new\nvalues in a documented enum are added to every version. **Clients must ignore unknown fields** (every\nobject here sets `additionalProperties: true`) and should not fail on an enum value they do not know.\nRemoving or renaming a field, changing a type, unit or meaning, or changing a default filter is a breaking\nchange and only ever ships as a new version.\n\n## IDs\n\nObject ids are strings shaped `<prefix>_<integer>`, for example `shp_812`. The prefix names the kind of\nobject: `org` organization, `tok` API token, `shp` shipment, `ctr` container, `lbl` label, `leg` shipment\nleg, `evt` tracking event, `eta` ETA revision, `alr` monitoring alert, `chk` shipment check, `doc` document,\n`pkl` packing list, `plt` pallet, `pln` packing line, `shl` customer link, `pre` pre-allocation, `whs` warehouse, `wcl` warehouse closure. Treat ids as opaque and pass them back exactly as\nreceived. An id with the wrong prefix or from another organization in a path is a 404; a malformed id given\nas a query parameter is a 400.\n\n## Lists and paging\n\nList endpoints return `{ \"object\": \"list\", \"data\": [...], \"has_more\": boolean }`. Lists that can grow\n(`list_shipments`, `list_alerts`, `list_checks`, `list_companies`, `list_shipment_share_links`) are ordered by id, newest first, and use keyset paging:\n`limit` (1 to 100, default 25) and `starting_after`, the `id` of the last item of the previous page. Keep\npaging while `has_more` is true. Items that arrive while you page cause no gaps and no repeats. Lists\nbounded by one shipment or one population (documents, packing lists, free time at risk) are not paged and\nalways have `has_more: false`. Filters that take several values take them as one comma-separated value,\nfor example `status=in_transit,arrived`.\n\n## Formats\n\nTimestamps are UTC ISO 8601 with a `Z` suffix (`2026-09-29T14:03:00Z`); the only exception is\n`occurred_at_local`, which keeps the local offset of the place the event happened. Calendar days are\n`YYYY-MM-DD`. Query parameters that take a time accept either a full date-time or a bare date (midnight\nUTC). Weights are kilograms, temperatures are degrees Celsius, statuses are lowercase snake_case strings.\nA field with no value is always present and `null`, never omitted; empty lists are `[]`. A path may end in\n`.json`; any other extension is a 404, except on the three BI feeds, which also take `.csv`. Unknown query\nparameters are ignored.\n\n## BI feeds\n\n`list_feed_shipments`, `list_feed_events` and `list_feed_kpis` (paths under `/feed`) return a whole table\nin one response instead of a paged list, as CSV (`.csv`) or JSON (`.json`, the default). They use the same\nBearer token, so Power BI's Web connector can call them with an `Authorization` header and refresh on a\nschedule. Column names are `snake_case` and stable; new columns are only ever added at the end. In JSON the\nbody is `{ \"object\": \"feed\", \"name\", \"columns\", \"data\" }`, `data` being one flat object per row. In CSV the\nfirst line is the header. Dates are ISO 8601; empty cells are `null` in JSON. The response is streamed, so\nlarge organizations are fine. A CSV cell that would run as a formula in a spreadsheet (it starts with `=`,\n`+`, `-` or `@`, the full-width forms included) is written with a leading apostrophe, and line breaks\ninside a cell become spaces. CSV starts with a UTF-8 byte order mark. Prefer JSON for Power BI: numbers\narrive typed and no locale can misread a decimal point. The token goes in the header only: a token in a\nURL would end up in logs and browser history.\n\nFeeds are heavy, so each organization runs one at a time (a second request while one is running is a 429\nwith code `feed_in_progress` and a `Retry-After` header) and a token may request at most 6 feeds a minute.\nA failure while a feed is streaming ends the connection abnormally, which a client sees as an error and\nnot as a short table. Power BI ignores columns added later until its query is edited.\n\n## Errors\n\nEvery error has the same body, `{ \"error\": { \"type\", \"code\", \"message\", \"param\" } }`, with `param` naming\nthe offending parameter or header when there is one and `null` otherwise. Branch on `code`, show `message`\nto people. Requests with a body send it as JSON with `Content-Type: application/json`\n(`create_shipment_share_link`, `create_packing_line_preallocation`, `update_preallocation`,\n`append_shipment_note`, `replace_shipment_notes`, `update_shipment`, `create_warehouse_closure`, `set_document_relevance`, `move_document`, `recategorize_document`, `create_erp_setup`, `update_erp_setup`), except\n`upload_document`, `replace_document` and `create_erp_form_reading`, which are `multipart/form-data`.\n\n## Retrying writes\n\nEvery request that is not a `GET` takes an optional `Idempotency-Key` header: a key you generate, such as a\nUUID. Retry a write that timed out with the same key and the same request, and you get the first response\nagain, marked `Idempotent-Replayed: true`, instead of doing the write twice. Keys last 24 hours and belong\nto the token. The same key with a different request is a 400 (`idempotency_key_reused`), and a retry while\nthe first request is still running is a 409 (`idempotency_key_in_progress`). `track_shipment` (where the\nkey is required), `upload_document` and `simulate_shipment_event` keep their own handling of the key, shared\nby the organization's tokens and without the `Idempotent-Replayed` header: their descriptions say how.\nSo do `send_webhook_test_event` and `redeliver_webhook_delivery`, whose key is kept on the delivery it made,\nper endpoint, for as long as the delivery (30 days).\nA replayed request still counts toward the rate limits.\n\n## Rate limits\n\n600 requests per 5 minutes per token, 1,200 per 5 minutes per IP address across all tokens, and 30 per\n5 minutes per IP address for requests that carry no token (this includes `get_openapi_document`), and\n120 uploads (`upload_document`, `replace_document`) an hour per token, and 10 re-readings\n(`recategorize_document`, `reparse_document`) an hour per token, and 30 ERP form pages\n(`create_erp_form_reading`) an hour per token, and 60 ERP setup writes (`create_erp_setup`,\n`update_erp_setup`) an hour per token. Past a\nlimit the response is a 429 with a `Retry-After` header giving the seconds to wait.\n\n## Support\n\nEmail support@trackberry.com with what you are building if a missing capability blocks you.\n",
     "contact": {
       "name": "Trackberry support",
       "email": "support@trackberry.com",
@@ -108,6 +108,14 @@
       "description": "The organization's webhook endpoints, sending one a test event of any type, its delivery log, and sending an event again. Admins and owners only; endpoints are set up in the web app."
     },
     {
+      "name": "ERP forms",
+      "description": "Have one page of an ERP's data-entry form read, to set up an integration that types shipments into it. Writes."
+    },
+    {
+      "name": "ERP setups",
+      "description": "How an integration fills an ERP's screens, shared by an organization's computers, every version kept."
+    },
+    {
       "name": "Specification",
       "description": "This description."
     }
@@ -153,7 +161,7 @@
                       "read"
                     ],
                     "expires_at": "2027-09-29T10:00:00Z",
-                    "user_email": "you@freshimports.com"
+                    "user_email": "you@freshimports.example"
                   }
                 }
               }
@@ -264,7 +272,7 @@
           "Saved views"
         ],
         "summary": "List saved views",
-        "description": "Use this to see the saved views of the token's user: their own and the ones colleagues shared with the organization, as in the saved views menu of the Dashboard and the shipments page. A private view of another member is never listed. Own views come first, then by name. Not paged. Read only: saving, renaming, sharing and deleting views is done in Trackberry. To list the shipments of a view, pass its `id` as `saved_view` to `list_shipments`.",
+        "description": "Use this to see the saved views of the token's user: their own and the ones colleagues shared with the organization, as in the saved views menu of the Dashboard, Trading View and the shipments page. A private view of another member is never listed. Own views come first, then by name. Not paged. Read only: saving, renaming, sharing and deleting views is done in Trackberry. To list the shipments of a view, pass its `id` as `saved_view` to `list_shipments`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/TrackberryVersion"
@@ -273,12 +281,13 @@
             "name": "page",
             "in": "query",
             "required": false,
-            "description": "Only the views of this page. Omit for both. Anything else is a 400.",
+            "description": "Only the views of this page. Omit for all of them. Anything else is a 400.",
             "schema": {
               "type": "string",
               "enum": [
                 "dashboard",
-                "shipments_index"
+                "shipments_index",
+                "trading_view"
               ]
             },
             "example": "shipments_index"
@@ -3409,7 +3418,7 @@
           "Customer links"
         ],
         "summary": "List the customer links of a shipment",
-        "description": "Use this to see which customers already have a tracking link for a shipment, and which links were switched off. Active and revoked links are listed, newest first, with keyset paging. Needs the `read` scope.",
+        "description": "Use this to see which customers already have a tracking link for a shipment, and which links were switched off. Active and revoked links are listed, newest first, with keyset paging. Trucker links made in Trackberry are listed too, with `audience` `trucker`. Needs the `read` scope.",
         "parameters": [
           {
             "$ref": "#/components/parameters/TrackberryVersion"
@@ -11247,7 +11256,7 @@
           "Warehouse"
         ],
         "summary": "List the organization's warehouses",
-        "description": "Use this to learn where the organization receives containers and which weekdays and public-holiday calendar that site works to. A warehouse exists so delivery and collect-by dates skip the days nobody is there. Today there is one per organization, but this is a list. Archived (retired) warehouses are left out unless `include_archived=true`. Newest first, keyset paged. Opening hours are not recorded, only the weekdays in `open_days`.",
+        "description": "Use this to learn where the organization receives containers and which weekdays and public-holiday calendar that site works to. A warehouse exists so delivery and collect-by dates skip the days nobody is there. An organization can have several; the one with `default` true is the one shipments follow unless another is picked for them. Archived (retired) warehouses are left out unless `include_archived=true`. Newest first, keyset paged. The weekdays it opens are in `open_days`, the hours it receives trucks in `receiving_windows`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/TrackberryVersion"
@@ -11377,7 +11386,7 @@
                       "empty_collection_days": 2,
                       "delivery_instructions": {
                         "slot_booking_required": true,
-                        "contact": "Gate office, +49 89 1234567",
+                        "contact": "Gate office, extension 12",
                         "reference": "The container number",
                         "notes": null
                       },
@@ -13857,6 +13866,185 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/erp_form_readings": {
+      "post": {
+        "operationId": "create_erp_form_reading",
+        "tags": [
+          "ERP forms"
+        ],
+        "summary": "Read one page of an ERP form",
+        "description": "Use this when setting up an integration that types shipments into an ERP's data-entry form: send a picture of one page of the form, the values you can fill in and the controls Windows reports on that page, and Trackberry reads with AI which control takes which value. The reading starts `pending`; poll `get_erp_form_reading` until it is `ready` or `failed`. **A person must check the result before anything is entered**: a match can be wrong, and `sure: false` marks the doubtful ones. The picture is deleted once it has been read, and so are the `fields`, `controls` and `erp_notes` sent with it; the reading itself is deleted after 30 days. None of the four is kept in the request log. Needs the `write` scope; read-only members are a 403 `read_only_member`. At most 30 an hour per token. In a sandbox organization nothing is read: the reading is `ready` at once, with a match wherever a field's `label` equals a control's `name`, ignoring case. Recorded in the audit log as `erp_form_reading.requested`, made through the API.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TrackberryVersion"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "description": "The picture of the page, the values to place and the controls on it.",
+                "additionalProperties": true,
+                "required": [
+                  "picture",
+                  "fields",
+                  "controls"
+                ],
+                "properties": {
+                  "picture": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A PNG of one page of the form, at most 5 MB and at most 1568 pixels on its longest side. The type is read from the file's contents. Controls and matches are in its pixels, from the top left."
+                  },
+                  "fields": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "description": "A JSON array of 1 to 80 values to place, as text: `{\"id\", \"label\", \"kind\", \"example\"}`. `kind` is `field` (a value to type), `button` (something to click) or `reference` (the read-only field where the ERP shows its own number once the record is saved). `example` is optional. `id` must be unique; `id`, `label` and `example` are at most 100 characters."
+                  },
+                  "controls": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "description": "A JSON array of 1 to 400 controls on the page, as text: `{\"id\", \"type\", \"name\", \"x\", \"y\", \"width\", \"height\"}`. `id` is a unique integer of at most 64 bits; `x`, `y`, `width` and `height` are whole pixels of the picture. `name` may be empty and is cut at 100 characters."
+                  },
+                  "erp_notes": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "description": "Optional. How this ERP is used, in plain text of at most 4,000 characters: what goes into which field, and labels that mean something else than they seem to. It settles labels that would otherwise be doubtful. The same notes can be sent with every page."
+                  }
+                }
+              },
+              "encoding": {
+                "picture": {
+                  "contentType": "image/png"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The reading, `pending` (`ready` at once in a sandbox organization).",
+            "headers": {
+              "Trackberry-Version": {
+                "$ref": "#/components/headers/TrackberryVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpFormReading"
+                },
+                "example": {
+                  "object": "erp_form_reading",
+                  "id": "efr_12",
+                  "status": "pending",
+                  "matches": [],
+                  "error_code": null,
+                  "created_at": "2026-10-15T08:12:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/erp_form_readings/{id}": {
+      "get": {
+        "operationId": "get_erp_form_reading",
+        "tags": [
+          "ERP forms"
+        ],
+        "summary": "Get the reading of an ERP form page",
+        "description": "Use this after `create_erp_form_reading`, with the id it returned, until `status` is `ready` or `failed` (usually under a minute). `matches` is empty unless it is `ready`, and may be empty then too: the page holds none of the values. `error_code` says why one failed. Show the matches to a person to check before anything is entered in the ERP.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TrackberryVersion"
+          },
+          {
+            "$ref": "#/components/parameters/ErpFormReadingId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reading and where it stands.",
+            "headers": {
+              "Trackberry-Version": {
+                "$ref": "#/components/headers/TrackberryVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpFormReading"
+                },
+                "example": {
+                  "object": "erp_form_reading",
+                  "id": "efr_12",
+                  "status": "ready",
+                  "matches": [
+                    {
+                      "field": "eta",
+                      "control": 14,
+                      "x": null,
+                      "y": null,
+                      "label": "Arrival date",
+                      "sure": true,
+                      "reason": null
+                    },
+                    {
+                      "field": "boxes",
+                      "control": 20,
+                      "x": 412,
+                      "y": 318,
+                      "label": "Qty",
+                      "sure": false,
+                      "reason": "The quantity may be boxes or kilos."
+                    }
+                  ],
+                  "error_code": null,
+                  "created_at": "2026-10-15T08:12:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
@@ -18973,6 +19161,490 @@
           }
         }
       }
+    },
+    "/erp_setups": {
+      "get": {
+        "operationId": "list_erp_setups",
+        "tags": [
+          "ERP setups"
+        ],
+        "summary": "List the organization's ERP setups",
+        "description": "Use this to find the setups the organization's computers share: the newest version of each, without its `content`, which `get_erp_setup` gives. Newest setup first, keyset paged.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TrackberryVersion"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "required": false,
+            "description": "Cursor for the next page: the `id` of the last setup of the previous page. Must start with `ers_`; anything else is a 400.",
+            "schema": {
+              "type": "string",
+              "pattern": "^ers_[1-9][0-9]{0,17}$"
+            },
+            "example": "ers_3"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of setups, newest first.",
+            "headers": {
+              "Trackberry-Version": {
+                "$ref": "#/components/headers/TrackberryVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "ErpSetupList",
+                  "type": "object",
+                  "description": "A list of `ErpSetupSummary` objects.",
+                  "additionalProperties": true,
+                  "required": [
+                    "object",
+                    "data",
+                    "has_more"
+                  ],
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "const": "list",
+                      "description": "Always `list`."
+                    },
+                    "data": {
+                      "type": "array",
+                      "description": "The items of this page, in the order the endpoint documents.",
+                      "items": {
+                        "$ref": "#/components/schemas/ErpSetupSummary"
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean",
+                      "description": "True when more items exist after this page. Pass the last item's `id` as `starting_after` to fetch them. Always false for unpaged lists."
+                    }
+                  }
+                },
+                "example": {
+                  "object": "list",
+                  "has_more": false,
+                  "data": [
+                    {
+                      "object": "erp_setup",
+                      "id": "ers_3",
+                      "name": "Purchase entry",
+                      "program": "erp.exe",
+                      "version": 2,
+                      "author": "OFFICE-PC",
+                      "created_at": "2026-12-01T09:00:00Z",
+                      "updated_at": "2026-12-03T14:30:00Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_erp_setup",
+        "tags": [
+          "ERP setups"
+        ],
+        "summary": "Save a new ERP setup",
+        "description": "Use this to share a setup for the first time: it is saved as version 1. A name the organization already uses, in any case, is a 409 `name_taken`; save a new version of that one with `update_erp_setup` instead. `content` is your own JSON object: Trackberry stores it and reads nothing in it. An organization has at most 100 setups (400 `setup_limit_reached`). The body must be `application/json` of at most 2 MB, or the answer is a 400. A token writes setups (this and `update_erp_setup`) at most 60 times an hour. Needs the `write` scope; read-only members are a 403 `read_only_member`. The request log keeps only the size of each body. A response over 256 KB cannot be replayed for an `Idempotency-Key`: the retry is a 409 `idempotency_response_too_large` whose `Location` names the setup.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TrackberryVersion"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "The setup to save.",
+                "additionalProperties": true,
+                "required": [
+                  "name",
+                  "program",
+                  "content"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "What people call the setup, unique in the organization ignoring case. Surrounding spaces are removed."
+                  },
+                  "program": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "The ERP's process name."
+                  },
+                  "content": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "The setup itself, a JSON object of at most 1 MB serialized, nested at most 64 levels, without NUL characters."
+                  },
+                  "author": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "description": "Optional. The computer saving it, in your own words."
+                  }
+                }
+              },
+              "example": {
+                "name": "Purchase entry",
+                "program": "erp.exe",
+                "author": "OFFICE-PC",
+                "content": {
+                  "steps": [
+                    {
+                      "field": "eta",
+                      "control": 14
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The setup, at version 1.",
+            "headers": {
+              "Trackberry-Version": {
+                "$ref": "#/components/headers/TrackberryVersion"
+              },
+              "Location": {
+                "description": "The setup's URL.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpSetup"
+                },
+                "example": {
+                  "object": "erp_setup",
+                  "id": "ers_3",
+                  "name": "Purchase entry",
+                  "program": "erp.exe",
+                  "version": 1,
+                  "author": "OFFICE-PC",
+                  "created_at": "2026-12-01T09:00:00Z",
+                  "updated_at": "2026-12-01T09:00:00Z",
+                  "content": {
+                    "steps": [
+                      {
+                        "field": "eta",
+                        "control": 14
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "`name_taken`: nothing was saved. Or, with an `Idempotency-Key`, `idempotency_key_in_progress` or `idempotency_response_too_large`.",
+            "headers": {
+              "Trackberry-Version": {
+                "$ref": "#/components/headers/TrackberryVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "name_taken": {
+                    "value": {
+                      "error": {
+                        "type": "invalid_request_error",
+                        "code": "name_taken",
+                        "message": "Another ERP setup already has this name (ers_3). Update that one, or choose another name.",
+                        "param": "name"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/erp_setups/{id}": {
+      "get": {
+        "operationId": "get_erp_setup",
+        "tags": [
+          "ERP setups"
+        ],
+        "summary": "Get an ERP setup with its content",
+        "description": "Use this to load a setup, at its newest version or, with `version`, as it was at an earlier one. To go back to an earlier version, read it and send its `content` with `update_erp_setup` as a new version, with the newest version as `base_version`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TrackberryVersion"
+          },
+          {
+            "$ref": "#/components/parameters/ErpSetupId"
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "description": "An earlier version to read. `version`, `author`, `content` and `updated_at` are then that version's; `name` and `program` are the setup's as they are now. One that does not exist is a 404.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The setup and its content.",
+            "headers": {
+              "Trackberry-Version": {
+                "$ref": "#/components/headers/TrackberryVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpSetup"
+                },
+                "example": {
+                  "object": "erp_setup",
+                  "id": "ers_3",
+                  "name": "Purchase entry",
+                  "program": "erp.exe",
+                  "version": 1,
+                  "author": "OFFICE-PC",
+                  "created_at": "2026-12-01T09:00:00Z",
+                  "updated_at": "2026-12-01T09:00:00Z",
+                  "content": {
+                    "steps": [
+                      {
+                        "field": "eta",
+                        "control": 14
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_erp_setup",
+        "tags": [
+          "ERP setups"
+        ],
+        "summary": "Save a new version of an ERP setup",
+        "description": "Use this to save a changed setup. It appends a version and keeps the earlier ones. `base_version` is the version you started from: if another computer saved since, the answer is a 409 `stale_version` and nothing is written, so read the setup again before sending your change. Sending the current `content`, `program` and `author` with the current `base_version` appends nothing and answers the setup as it is. The `name` cannot be changed. The body must be `application/json` of at most 2 MB, or the answer is a 400. A token writes setups (this and `create_erp_setup`) at most 60 times an hour. Needs the `write` scope; read-only members are a 403 `read_only_member`. The request log keeps only the size of each body.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TrackberryVersion"
+          },
+          {
+            "$ref": "#/components/parameters/ErpSetupId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "The new version.",
+                "additionalProperties": true,
+                "required": [
+                  "content",
+                  "base_version"
+                ],
+                "properties": {
+                  "content": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "The whole setup, replacing the previous version's. Same limits as on create."
+                  },
+                  "base_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The `version` this change was made from. It must be the newest one."
+                  },
+                  "author": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "description": "Optional. The computer saving this version; null when left out."
+                  },
+                  "program": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "description": "Optional. The ERP's process name, when it changed; kept when left out."
+                  }
+                }
+              },
+              "example": {
+                "base_version": 1,
+                "author": "WAREHOUSE-PC",
+                "content": {
+                  "steps": [
+                    {
+                      "field": "eta",
+                      "control": 15
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The setup at its new version.",
+            "headers": {
+              "Trackberry-Version": {
+                "$ref": "#/components/headers/TrackberryVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpSetup"
+                },
+                "example": {
+                  "object": "erp_setup",
+                  "id": "ers_3",
+                  "name": "Purchase entry",
+                  "program": "erp.exe",
+                  "version": 2,
+                  "author": "WAREHOUSE-PC",
+                  "created_at": "2026-12-01T09:00:00Z",
+                  "updated_at": "2026-12-03T14:30:00Z",
+                  "content": {
+                    "steps": [
+                      {
+                        "field": "eta",
+                        "control": 15
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "`stale_version`: nothing was saved. Or, with an `Idempotency-Key`, `idempotency_key_in_progress` or `idempotency_response_too_large`.",
+            "headers": {
+              "Trackberry-Version": {
+                "$ref": "#/components/headers/TrackberryVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "stale_version": {
+                    "value": {
+                      "error": {
+                        "type": "invalid_request_error",
+                        "code": "stale_version",
+                        "message": "Somebody saved a newer version of this setup: it is at version 2. Nothing was saved. Read it again, then send your change with that base_version.",
+                        "param": "base_version"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
     }
   },
   "webhooks": {
@@ -20530,6 +21202,28 @@
         },
         "example": "doc_301"
       },
+      "ErpFormReadingId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "The reading's id (`efr_` prefix), as `create_erp_form_reading` gives it. An id from another organization or with another prefix is a 404.",
+        "schema": {
+          "type": "string",
+          "pattern": "^efr_[1-9][0-9]{0,17}$"
+        },
+        "example": "efr_12"
+      },
+      "ErpSetupId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "The setup's id (`ers_` prefix). An id from another organization or with another prefix is a 404.",
+        "schema": {
+          "type": "string",
+          "pattern": "^ers_[1-9][0-9]{0,17}$"
+        },
+        "example": "ers_3"
+      },
       "ClaimPackId": {
         "name": "id",
         "in": "path",
@@ -20976,6 +21670,7 @@
                   "email_retry_rate_limited",
                   "erp_attributes_incomplete",
                   "erp_blocked",
+                  "erp_form_reading_rate_limited",
                   "erp_not_ready",
                   "erp_number_incomplete",
                   "erp_signoff_not_explicit",
@@ -21010,6 +21705,7 @@
                   "move_failed",
                   "multiple_containers",
                   "multiple_packing_lists",
+                  "name_taken",
                   "no_alert",
                   "no_document",
                   "no_packing_lines",
@@ -21063,6 +21759,7 @@
                   "sandbox_only",
                   "sandbox_unavailable",
                   "scan_blocked",
+                  "setup_limit_reached",
                   "shared_document",
                   "shipment_frozen",
                   "shipment_full",
@@ -21070,6 +21767,7 @@
                   "shipment_is_a_copy",
                   "simulation_in_progress",
                   "simulation_rate_limited",
+                  "stale_version",
                   "suggestion_dismissed",
                   "token_expired",
                   "too_many_pending_packs",
@@ -21125,6 +21823,7 @@
                   "email_retry_rate_limited": "Too many email analyses retried this hour. Wait the seconds in Retry-After.",
                   "erp_attributes_incomplete": "A product with ERP numbers needs all its matching attributes, null for any value.",
                   "erp_blocked": "Something still blocks the shipment, so it cannot be confirmed for the ERP.",
+                  "erp_form_reading_rate_limited": "Too many ERP form pages read this hour. Wait the seconds in Retry-After.",
                   "erp_not_ready": "The shipment is not ready for the ERP: it needs review or has a blocker. The message names what is missing and, for lines without article numbers, the first such line and how to map it.",
                   "erp_number_incomplete": "erp_article_number and erp_sub_article_number go together.",
                   "erp_signoff_not_explicit": "The organization signs shipments off for the ERP automatically, so there is nothing to confirm.",
@@ -21159,6 +21858,7 @@
                   "move_failed": "The document could not be moved. Nothing changed.",
                   "multiple_containers": "Simulation: the shipment's lines are in more than one container.",
                   "multiple_packing_lists": "Simulation: the shipment's lines come from more than one packing list.",
+                  "name_taken": "Another ERP setup of the organization already has that name.",
                   "no_alert": "Webhook test event: there is no alert yet to build a sample `alert.created` from. Nothing was sent.",
                   "no_document": "Webhook test event: there is no read document yet to build a sample `document.processed` from. Nothing was sent.",
                   "no_packing_lines": "Simulation: the shipment has no packing lines to correct.",
@@ -21212,6 +21912,7 @@
                   "sandbox_only": "Simulations run only in an ERP sandbox organization.",
                   "sandbox_unavailable": "The request would reach outside Trackberry or cost money, which an ERP sandbox never does. Nothing was done.",
                   "scan_blocked": "The security scan blocked the file, so it is never read.",
+                  "setup_limit_reached": "The organization has as many ERP setups as it can. Save a new version of one instead.",
                   "shared_document": "The document is shared with the sibling containers, so it does not move.",
                   "shipment_frozen": "The shipment has arrived, so its documents are no longer imported.",
                   "shipment_full": "The shipment already holds all the expected containers it can.",
@@ -21219,6 +21920,7 @@
                   "shipment_is_a_copy": "The shipment's tracking comes from another shipment; follow the vessel there.",
                   "simulation_in_progress": "A simulation with the same Idempotency-Key is still running. Wait the seconds in Retry-After.",
                   "simulation_rate_limited": "Too many simulations this hour for the sandbox. Wait the seconds in Retry-After.",
+                  "stale_version": "A newer version of the ERP setup was saved since base_version. Nothing was saved.",
                   "suggestion_dismissed": "The expected container suggestion was set aside.",
                   "token_expired": "The token is past its expiry date. Create a new one.",
                   "too_many_pending_packs": "Too many claim packs are already being built. Wait the seconds in Retry-After.",
@@ -22428,9 +23130,10 @@
             "type": "string",
             "enum": [
               "dashboard",
-              "shipments_index"
+              "shipments_index",
+              "trading_view"
             ],
-            "description": "The page the view belongs to, `shipments_index` for the shipments list."
+            "description": "The page the view belongs to, `shipments_index` for the shipments list and `trading_view` for stock."
           },
           "shared": {
             "type": "boolean",
@@ -22454,7 +23157,7 @@
           "filters": {
             "type": "object",
             "additionalProperties": true,
-            "description": "What the page stored, under the names `GET /shipments` takes, so it can be passed straight to it: `q`, `destination_country`, `destination_port`, `produce`, `calibre`, the cargo filters (`consignor`, `consignee`, `origin`, `ggn`, `variety`, `category`, `pack_format`), and on the shipments page `filter` (its tab), `labels` (the labels to have, `lbl_` ids), `exclude_labels` (the labels to lack, `lbl_` ids; `GET /shipments` has no such parameter, `saved_view` applies it), `company` (a `cmp_` id; any role, applied by `saved_view`), `warehouse_id` (a `whs_` id), `sort` and `direction`; on the Dashboard `arrival_level`, `sort` and `direction`. Values are strings or lists of strings. Empty when the view stores no filter."
+            "description": "What the page stored, under the names `GET /shipments` takes, so it can be passed straight to it: `q`, `destination_country`, `destination_port`, `produce`, `calibre`, the cargo filters (`consignor`, `consignee`, `origin`, `ggn`, `variety`, `category`, `pack_format`), and on the shipments page `filter` (its tab), `labels` (the labels to have, `lbl_` ids), `exclude_labels` (the labels to lack, `lbl_` ids; `GET /shipments` has no such parameter, `saved_view` applies it), `company` (a `cmp_` id; any role, applied by `saved_view`), `warehouse_id` (a `whs_` id), `sort` and `direction`; on the Dashboard `arrival_level`, `sort` and `direction`; on Trading View `arrival_level` and `group_by`, which `saved_view` does not apply. Values are strings or lists of strings. Empty when the view stores no filter."
           },
           "created_at": {
             "type": "string",
@@ -30800,6 +31503,239 @@
               null
             ],
             "description": "How it ended: `released` through the API, `cleared` by a person on the shipment page, `exported` when its holder recorded the import, or `merged` when the shipment was merged into one that was reserved too. Null while it is open."
+          }
+        }
+      },
+      "ErpSetupSummary": {
+        "type": "object",
+        "description": "An ERP setup at its newest version, as the list gives it, without `content`.",
+        "additionalProperties": true,
+        "required": [
+          "object",
+          "id",
+          "name",
+          "program",
+          "version",
+          "author",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "erp_setup",
+            "description": "Always `erp_setup`."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^ers_[1-9][0-9]{0,17}$",
+            "description": "The setup's id (`ers_` prefix)."
+          },
+          "name": {
+            "type": "string",
+            "description": "What people call the setup, unique in the organization."
+          },
+          "program": {
+            "type": "string",
+            "description": "The ERP's process name."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version shown, from 1."
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The computer that saved this version, when it said."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the setup was first saved."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this version was saved."
+          }
+        }
+      },
+      "ErpSetup": {
+        "type": "object",
+        "description": "An ERP setup at one of its versions, with that version's content.",
+        "additionalProperties": true,
+        "required": [
+          "object",
+          "id",
+          "name",
+          "program",
+          "version",
+          "author",
+          "created_at",
+          "updated_at",
+          "content"
+        ],
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "erp_setup",
+            "description": "Always `erp_setup`."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^ers_[1-9][0-9]{0,17}$",
+            "description": "The setup's id (`ers_` prefix)."
+          },
+          "name": {
+            "type": "string",
+            "description": "What people call the setup, unique in the organization."
+          },
+          "program": {
+            "type": "string",
+            "description": "The ERP's process name."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version shown, from 1."
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The computer that saved this version, when it said."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the setup was first saved."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this version was saved."
+          },
+          "content": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The setup itself, with the values and the order of keys it was sent with. Integers are exact; a number with a fraction or an exponent is held as a 64-bit float, so it can be written differently (`1.5e-7` as `0.00000015`) and digits beyond a float's precision are lost."
+          }
+        }
+      },
+      "ErpFormReading": {
+        "type": "object",
+        "description": "One page of an ERP form as read by AI. A person must check the matches before anything is entered.",
+        "additionalProperties": true,
+        "required": [
+          "object",
+          "id",
+          "status",
+          "matches",
+          "error_code",
+          "created_at"
+        ],
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "erp_form_reading",
+            "description": "Always `erp_form_reading`."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^efr_[1-9][0-9]{0,17}$",
+            "description": "The reading's id (`efr_` prefix)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "ready",
+              "failed"
+            ],
+            "description": "`pending` while it is being read, then `ready` or `failed`."
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErpFormMatch"
+            },
+            "description": "Which control takes which value. Empty unless `status` is `ready`."
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "unreadable",
+              "unavailable",
+              null
+            ],
+            "description": "Why it failed: `unreadable` when the page could not be read into an answer, `unavailable` when the reading could not be done just now. Send the page again for either. Null unless `failed`."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the page was sent."
+          }
+        }
+      },
+      "ErpFormMatch": {
+        "type": "object",
+        "description": "One value or button, and the control on the page that takes it.",
+        "additionalProperties": true,
+        "required": [
+          "field",
+          "control",
+          "x",
+          "y",
+          "label",
+          "sure",
+          "reason"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "The `id` of the value sent in `fields`. Each is matched at most once."
+          },
+          "control": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The `id` of the control sent in `controls`."
+          },
+          "x": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "A point inside the control, in pixels of the picture, when it is one drawn list or icon bar that holds several places. Null, with `y`, otherwise."
+          },
+          "y": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The other coordinate of that point. Null when `x` is."
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The label read in the picture, as written there, or a short description of an icon."
+          },
+          "sure": {
+            "type": "boolean",
+            "description": "False when the label could mean something else. Look at those first."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What makes a match doubtful, in one short English sentence. Usually null when `sure`."
           }
         }
       },
