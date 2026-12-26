@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org): tag `v0.1.0` publishes `0.1.0` to NuGet. Below 1.0, a minor version adds or changes generated code and a patch version only fixes; from 1.0, a major version is a breaking change or a new pinned API version. Each entry names the API version the release pins; a release that moves the pin to a new API version says "breaking" at the top.
 
+## Unreleased
+
+- ERP setups: `client.ErpSetups` keeps how an integration fills in an ERP's screens and shares it between an organization's computers (`ListErpSetupsAsync`, `GetErpSetupAsync`, `CreateErpSetupAsync`, `UpdateErpSetupAsync`). Every version is kept.
+- ERP forms: `client.ErpForms` has a picture of one page of an ERP's entry form read by AI, which says which control takes which value (`CreateErpFormReadingAsync`, then `GetErpFormReadingAsync` until it is no longer pending). A person must check the matches before anything is entered.
+- Also regenerated from the API as it is now: `SavedView.PageEnum.TradingView`, and the error codes added since.
+
 ## 0.3.0 (2026-12-24)
 
 API version `2026-10-01`. Targets .NET 10 (`net10.0`).

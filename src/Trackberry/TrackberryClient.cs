@@ -99,7 +99,9 @@ namespace Trackberry
             Companies = new CompaniesApi(NullLogger<CompaniesApi>.Instance, _httpClient, json, new CompaniesApiEvents(), tokens);
             CustomerLinks = new CustomerLinksApi(NullLogger<CustomerLinksApi>.Instance, _httpClient, json, new CustomerLinksApiEvents(), tokens);
             Documents = new DocumentsApi(NullLogger<DocumentsApi>.Instance, _httpClient, json, new DocumentsApiEvents(), tokens);
+            ErpForms = new ERPFormsApi(NullLogger<ERPFormsApi>.Instance, _httpClient, json, new ERPFormsApiEvents(), tokens);
             ErpSandbox = new ERPSandboxApi(NullLogger<ERPSandboxApi>.Instance, _httpClient, json, new ERPSandboxApiEvents(), tokens);
+            ErpSetups = new ERPSetupsApi(NullLogger<ERPSetupsApi>.Instance, _httpClient, json, new ERPSetupsApiEvents(), tokens);
             Emails = new EmailsApi(NullLogger<EmailsApi>.Instance, _httpClient, json, new EmailsApiEvents(), tokens);
             EmailsAndClaimPacks = new EmailsAndClaimPacksApi(NullLogger<EmailsAndClaimPacksApi>.Instance, _httpClient, json, new EmailsAndClaimPacksApiEvents(), tokens);
             FreeTime = new FreeTimeApi(NullLogger<FreeTimeApi>.Instance, _httpClient, json, new FreeTimeApiEvents(), tokens);
@@ -132,8 +134,12 @@ namespace Trackberry
         public ICustomerLinksApi CustomerLinks { get; }
         /// <summary>Documents: upload, read, download, file.</summary>
         public IDocumentsApi Documents { get; }
+        /// <summary>Pages of an ERP's entry form, read by AI. A person checks the matches before anything is entered.</summary>
+        public IERPFormsApi ErpForms { get; }
         /// <summary>An ERP sandbox's simulations.</summary>
         public IERPSandboxApi ErpSandbox { get; }
+        /// <summary>How an integration fills in an ERP's screens, shared by the organization's computers, every version kept.</summary>
+        public IERPSetupsApi ErpSetups { get; }
         /// <summary>A shipment's emails and the held ones.</summary>
         public IEmailsApi Emails { get; }
         /// <summary>Emails to third parties and claim packs.</summary>

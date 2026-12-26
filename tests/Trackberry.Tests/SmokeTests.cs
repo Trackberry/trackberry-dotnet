@@ -81,6 +81,17 @@ public class SmokeTests : IDisposable
     }
 
     [PrismFact]
+    public async Task Saves_and_reads_an_erp_setup()
+    {
+        var content = new Dictionary<string, object> { ["steps"] = Array.Empty<object>() };
+        var saved = (await _client.ErpSetups.CreateErpSetupAsync(new CreateErpSetupRequest("Orders", "erp", content))).Created();
+        var read = (await _client.ErpSetups.GetErpSetupAsync(saved!.Id)).Ok();
+
+        Assert.StartsWith("ers_", read!.Id);
+        Assert.NotEmpty(read.Content);
+    }
+
+    [PrismFact]
     public async Task Reads_the_organization()
     {
         var organization = (await _client.Organization.GetOrganizationAsync()).Ok();
@@ -138,7 +149,7 @@ public class SmokeTests : IDisposable
         Assert.StartsWith("cmp_", result.Company!.Id);
     }
 
-    // Not checked here: upload_document. Prism 5 throws while parsing the multipart body
+    // Not checked here: upload_document and create_erp_form_reading. Prism 5 throws while parsing the multipart body
     // .NET writes (see docs/sdk.md in the Trackberry repository). The unit tests check the
     // body is sent (and sent again on a retry); no test checks it against the real API yet.
 
