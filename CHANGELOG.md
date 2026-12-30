@@ -2,11 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org): tag `v0.1.0` publishes `0.1.0` to NuGet. Below 1.0, a minor version adds or changes generated code and a patch version only fixes; from 1.0, a major version is a breaking change or a new pinned API version. Each entry names the API version the release pins; a release that moves the pin to a new API version says "breaking" at the top.
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-30)
 
 API version `2026-10-01`. Targets .NET 10 (`net10.0`).
 
 - ERP entries: `ShipmentActions.RecordErpEntryAsync` keeps what a program entered in the ERP for a shipment and what the ERP showed for each value, and `AddErpEntryPictureAsync` adds pictures of its screens, which are kept for 90 days. `Shipments.ListErpEntriesAsync` and `GetErpEntryAsync` read them back. An entry is a record only: `RecordErpExportAsync` still marks the shipment as exported.
+- `ListAllAsync` also walks the ERP entries and, missing in 0.4.0, the ERP setups.
 - Make the entry's `Key` once, store it, and send it with every retry: a key the shipment has already is answered with that entry, in `Ok()` instead of `Created()`.
 - Recompile against this version, and store the enums by name: the new error codes sit between the old ones, so the numbers behind `ErrorError.CodeEnum` have moved.
 

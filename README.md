@@ -134,7 +134,7 @@ await foreach (var company in trackberry.ListAllAsync((after, ct) => trackberry.
     Console.WriteLine(company.Name);
 ```
 
-It works with every operation that takes `starting_after`: shipments, pending shipments, messages, customer links, import reports, companies, alerts, checks, warehouses, closures, labels, automation runs, carrier free times, free time rules and tariffs, held emails, products, purchase orders, expected shipments, ERP entries and webhook deliveries. Stop early with `break`; only the pages you read are fetched.
+It works with every operation that takes `starting_after`: shipments, pending shipments, messages, customer links, import reports, companies, alerts, checks, warehouses, closures, labels, automation runs, carrier free times, free time rules and tariffs, held emails, products, purchase orders, expected shipments, ERP entries, ERP setups and webhook deliveries. Stop early with `break`; only the pages you read are fetched.
 
 ## Keeping articles and customers in sync
 

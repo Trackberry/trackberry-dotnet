@@ -105,6 +105,10 @@ namespace Trackberry
         public IAsyncEnumerable<ErpEntrySummary> ListAllAsync(Func<Option<string>, CancellationToken, Task<IListErpEntriesApiResponse>> fetchPage, CancellationToken cancellationToken = default) =>
             Paginate(fetchPage, response => response.Ok(), page => page.Data, page => page.HasMore, item => item.Id, cancellationToken);
 
+        /// <summary>Every item of <c>list_erp_setups</c>, each without its content.</summary>
+        public IAsyncEnumerable<ErpSetupSummary> ListAllAsync(Func<Option<string>, CancellationToken, Task<IListErpSetupsApiResponse>> fetchPage, CancellationToken cancellationToken = default) =>
+            Paginate(fetchPage, response => response.Ok(), page => page.Data, page => page.HasMore, item => item.Id, cancellationToken);
+
         /// <summary>Every item of <c>list_webhook_deliveries</c>.</summary>
         public IAsyncEnumerable<WebhookDelivery> ListAllAsync(Func<Option<string>, CancellationToken, Task<IListWebhookDeliveriesApiResponse>> fetchPage, CancellationToken cancellationToken = default) =>
             Paginate(fetchPage, response => response.Ok(), page => page.Data, page => page.HasMore, item => item.Id, cancellationToken);

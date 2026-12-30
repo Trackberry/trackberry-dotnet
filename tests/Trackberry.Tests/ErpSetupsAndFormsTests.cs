@@ -46,6 +46,21 @@ public class ErpSetupsAndFormsTests
         Assert.EndsWith($"/erp_setups/{listed.Id}?version=1", fake.Requests[2].Uri.ToString());
     }
 
+    [Fact]
+    public async Task Every_setup_is_listed_page_after_page()
+    {
+        var fake = new FakeHandler()
+            .Json(HttpStatusCode.OK, Spec.Page("/erp_setups", new[] { Spec.Item("/erp_setups", "id", "ers_9") }, hasMore: true))
+            .Json(HttpStatusCode.OK, Spec.Page("/erp_setups", new[] { Spec.Item("/erp_setups", "id", "ers_8") }, hasMore: false));
+        using var client = Clients.Make(fake);
+
+        var ids = new List<string>();
+        await foreach (var setup in client.ListAllAsync((after, ct) => client.ErpSetups.ListErpSetupsAsync(startingAfter: after, cancellationToken: ct))) ids.Add(setup.Id);
+
+        Assert.Equal(new[] { "ers_9", "ers_8" }, ids);
+        Assert.EndsWith("starting_after=ers_9", fake.Requests[1].Uri.ToString());
+    }
+
     // Each reading costs, so a retry has to carry the same key, and the whole picture again.
     [Fact]
     public async Task A_form_reading_is_retried_with_one_key_and_all_its_parts()
