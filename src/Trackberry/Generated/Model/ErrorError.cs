@@ -2,7 +2,7 @@
 /*
  * Trackberry API
  *
- * The Trackberry API gives a customer's own scripts, BI tools, ERPs and coding agents access to the shipments of one organization: shipment details, containers, tracking events, ETA history, demurrage and detention clocks, open monitoring alerts, document checks, documents, the data extracted from documents, and packing lists with pallets and lines.  It is **mostly read-only**: most endpoints are a `GET`. The writes include creating and revoking a customer's tracking link (`create_shipment_share_link`, `revoke_share_link`), uploading a document for extraction (`upload_document`), filing, moving, replacing, restoring, recategorizing, reparsing and deleting a document (`set_document_relevance`, `move_document`, `replace_document`, `restore_document`, `recategorize_document`, `reparse_document`, `delete_document`), pre-allocating boxes to a customer (`create_packing_line_preallocation`, `update_preallocation`, `delete_preallocation`), writing a shipment's notes (`append_shipment_note`, `replace_shipment_notes`), correcting a shipment's low-risk fields (`update_shipment`) and adding or removing warehouse closures (`create_warehouse_closure`, `delete_warehouse_closure`), among others. Every endpoint that is not a `GET` is a write and needs a token with the `write` scope (a 403 `insufficient_scope` otherwise), an ERP sandbox's `simulate_shipment_event` included. It sends no CORS headers (it is for servers and scripts, not browsers). To be called when something changes instead of polling, set up signed webhooks: the events and their payloads are under `webhooks` below, and the guide is at /learn/docs/guides/webhooks.  ## When to use which endpoint  - Find shipments: `list_shipments` (filter by text, status, label, archived flag, creation time or ETA). - Everything about one shipment: `get_shipment`, then `get_shipment_timeline` for tracking events and ETA   revisions, `get_shipment_map` for the route, vessel position and track to draw on a map, `get_shipment_free_time` for demurrage and detention, `list_shipment_documents` and   `list_shipment_packing_lists` for paperwork. - One document: `get_document` for its details, `get_document_data` for the data extracted from it and   `download_document_file` to download the file itself. - Turn a loading sheet, packing list, invoice or bill of lading into data, tracked or not: `upload_document`,   then `get_document_data` once `get_document` says `data_available` is true (or wait for the `document.processed` webhook). - Suppliers, forwarders and customers: `list_companies` (search by name or any spelling) and `get_company`;   pass a company id as `supplier`, `forwarder` or `customer` to `list_shipments`. - What needs attention now: `list_alerts` (open monitoring alerts), `list_checks` (failed and warning   document checks) and `list_free_time_at_risk` (containers close to or past their free time). - Give one of your customers a tracking link for a shipment: `create_shipment_share_link` (send the   customer's own order number as `customer_reference`; asking again for the same one returns the same   link). List a shipment's links with `list_shipment_share_links`, read one with `get_share_link` and   switch one off with `revoke_share_link`. - Set boxes aside for a customer: `list_shipment_preallocations` to see what is taken (and   `preallocated_boxes` on each line of `list_shipment_packing_lists` to see what is free), then   `create_packing_line_preallocation`, `update_preallocation` and `delete_preallocation`. - Correct a shipment's reference, ERP reference, consignor, delivery place, dates, load type or forwarder details:   `update_shipment`; the answer lists what changed. - Tell Trackberry the warehouse is shut (or open against its calendar): `create_warehouse_closure`, undone   with `delete_warehouse_closure`; read them with `list_warehouse_closures`. - Leave a note on a shipment: `append_shipment_note` adds a paragraph and never overwrites a colleague's   text; `replace_shipment_notes` replaces the whole text. - Share how an integration fills an ERP's screens between an organization's computers: `list_erp_setups`,   `get_erp_setup`, `create_erp_setup` and `update_erp_setup`, every version kept. - Which organization and API version a token is bound to: `get_organization`. - Load data into Power BI, Excel or another BI tool: `list_feed_shipments`, `list_feed_events` and   `list_feed_kpis` return whole flat tables (see \"BI feeds\" below).  ## Authentication  Send a token in the `Authorization` header: `Authorization: Bearer tb_...`. A token is `tb_` followed by 40 letters and digits. A member of the organization creates it under Settings, API & webhooks, and it is shown once. A token belongs to one user and one organization and can read what that user can read in that organization. A token has the `read` scope, or `read` and `write`; `write` is chosen at creation and lets it call every endpoint that is not a `GET` (the writes, an ERP sandbox's simulations included), and only while its owner is not a read-only member. It expires after 30 days, 90 days, 1 year or never (chosen at creation), stops working when revoked, and stops working when the user leaves the organization. The organization is implied by the token: there is no organization slug in any URL. The only endpoint that needs no token is `get_openapi_document`.  ## Versioning  The API is versioned. A version is named after its release day, for example `2026-10-01`, and this document describes the latest one (`info.version`). An organization is pinned to the latest version on its first request that has no `Trackberry-Version` header, and every later response has that shape until an organization admin moves the pin forward in settings. To try another published version, send `Trackberry-Version: <version>` on a request: it applies to that request only and does not change the pin. An unknown version is a 400 with code `invalid_version`. Responses carry a `Trackberry-Version` header with the version they were built for.  Additive changes never create a new version: new endpoints, new fields, new optional parameters and new values in a documented enum are added to every version. **Clients must ignore unknown fields** (every object here sets `additionalProperties: true`) and should not fail on an enum value they do not know. Removing or renaming a field, changing a type, unit or meaning, or changing a default filter is a breaking change and only ever ships as a new version.  ## IDs  Object ids are strings shaped `<prefix>_<integer>`, for example `shp_812`. The prefix names the kind of object: `org` organization, `tok` API token, `shp` shipment, `ctr` container, `lbl` label, `leg` shipment leg, `evt` tracking event, `eta` ETA revision, `alr` monitoring alert, `chk` shipment check, `doc` document, `pkl` packing list, `plt` pallet, `pln` packing line, `shl` customer link, `pre` pre-allocation, `whs` warehouse, `wcl` warehouse closure. Treat ids as opaque and pass them back exactly as received. An id with the wrong prefix or from another organization in a path is a 404; a malformed id given as a query parameter is a 400.  ## Lists and paging  List endpoints return `{ \"object\": \"list\", \"data\": [...], \"has_more\": boolean }`. Lists that can grow (`list_shipments`, `list_alerts`, `list_checks`, `list_companies`, `list_shipment_share_links`) are ordered by id, newest first, and use keyset paging: `limit` (1 to 100, default 25) and `starting_after`, the `id` of the last item of the previous page. Keep paging while `has_more` is true. Items that arrive while you page cause no gaps and no repeats. Lists bounded by one shipment or one population (documents, packing lists, free time at risk) are not paged and always have `has_more: false`. Filters that take several values take them as one comma-separated value, for example `status=in_transit,arrived`.  ## Formats  Timestamps are UTC ISO 8601 with a `Z` suffix (`2026-09-29T14:03:00Z`); the only exception is `occurred_at_local`, which keeps the local offset of the place the event happened. Calendar days are `YYYY-MM-DD`. Query parameters that take a time accept either a full date-time or a bare date (midnight UTC). Weights are kilograms, temperatures are degrees Celsius, statuses are lowercase snake_case strings. A field with no value is always present and `null`, never omitted; empty lists are `[]`. A path may end in `.json`; any other extension is a 404, except on the three BI feeds, which also take `.csv`. Unknown query parameters are ignored.  ## BI feeds  `list_feed_shipments`, `list_feed_events` and `list_feed_kpis` (paths under `/feed`) return a whole table in one response instead of a paged list, as CSV (`.csv`) or JSON (`.json`, the default). They use the same Bearer token, so Power BI's Web connector can call them with an `Authorization` header and refresh on a schedule. Column names are `snake_case` and stable; new columns are only ever added at the end. In JSON the body is `{ \"object\": \"feed\", \"name\", \"columns\", \"data\" }`, `data` being one flat object per row. In CSV the first line is the header. Dates are ISO 8601; empty cells are `null` in JSON. The response is streamed, so large organizations are fine. A CSV cell that would run as a formula in a spreadsheet (it starts with `=`, `+`, `-` or `@`, the full-width forms included) is written with a leading apostrophe, and line breaks inside a cell become spaces. CSV starts with a UTF-8 byte order mark. Prefer JSON for Power BI: numbers arrive typed and no locale can misread a decimal point. The token goes in the header only: a token in a URL would end up in logs and browser history.  Feeds are heavy, so each organization runs one at a time (a second request while one is running is a 429 with code `feed_in_progress` and a `Retry-After` header) and a token may request at most 6 feeds a minute. A failure while a feed is streaming ends the connection abnormally, which a client sees as an error and not as a short table. Power BI ignores columns added later until its query is edited.  ## Errors  Every error has the same body, `{ \"error\": { \"type\", \"code\", \"message\", \"param\" } }`, with `param` naming the offending parameter or header when there is one and `null` otherwise. Branch on `code`, show `message` to people. Requests with a body send it as JSON with `Content-Type: application/json` (`create_shipment_share_link`, `create_packing_line_preallocation`, `update_preallocation`, `append_shipment_note`, `replace_shipment_notes`, `update_shipment`, `create_warehouse_closure`, `set_document_relevance`, `move_document`, `recategorize_document`, `create_erp_setup`, `update_erp_setup`), except `upload_document`, `replace_document` and `create_erp_form_reading`, which are `multipart/form-data`.  ## Retrying writes  Every request that is not a `GET` takes an optional `Idempotency-Key` header: a key you generate, such as a UUID. Retry a write that timed out with the same key and the same request, and you get the first response again, marked `Idempotent-Replayed: true`, instead of doing the write twice. Keys last 24 hours and belong to the token. The same key with a different request is a 400 (`idempotency_key_reused`), and a retry while the first request is still running is a 409 (`idempotency_key_in_progress`). `track_shipment` (where the key is required), `upload_document` and `simulate_shipment_event` keep their own handling of the key, shared by the organization's tokens and without the `Idempotent-Replayed` header: their descriptions say how. So do `send_webhook_test_event` and `redeliver_webhook_delivery`, whose key is kept on the delivery it made, per endpoint, for as long as the delivery (30 days). A replayed request still counts toward the rate limits.  ## Rate limits  600 requests per 5 minutes per token, 1,200 per 5 minutes per IP address across all tokens, and 30 per 5 minutes per IP address for requests that carry no token (this includes `get_openapi_document`), and 120 uploads (`upload_document`, `replace_document`) an hour per token, and 10 re-readings (`recategorize_document`, `reparse_document`) an hour per token, and 30 ERP form pages (`create_erp_form_reading`) an hour per token, and 60 ERP setup writes (`create_erp_setup`, `update_erp_setup`) an hour per token. Past a limit the response is a 429 with a `Retry-After` header giving the seconds to wait.  ## Support  Email support@trackberry.com with what you are building if a missing capability blocks you. 
+ * The Trackberry API gives a customer's own scripts, BI tools, ERPs and coding agents access to the shipments of one organization: shipment details, containers, tracking events, ETA history, demurrage and detention clocks, open monitoring alerts, document checks, documents, the data extracted from documents, and packing lists with pallets and lines.  It is **mostly read-only**: most endpoints are a `GET`. The writes include creating and revoking a customer's tracking link (`create_shipment_share_link`, `revoke_share_link`), uploading a document for extraction (`upload_document`), filing, moving, replacing, restoring, recategorizing, reparsing and deleting a document (`set_document_relevance`, `move_document`, `replace_document`, `restore_document`, `recategorize_document`, `reparse_document`, `delete_document`), pre-allocating boxes to a customer (`create_packing_line_preallocation`, `update_preallocation`, `delete_preallocation`), writing a shipment's notes (`append_shipment_note`, `replace_shipment_notes`), correcting a shipment's low-risk fields (`update_shipment`) and adding or removing warehouse closures (`create_warehouse_closure`, `delete_warehouse_closure`), among others. Every endpoint that is not a `GET` is a write and needs a token with the `write` scope (a 403 `insufficient_scope` otherwise), an ERP sandbox's `simulate_shipment_event` included. It sends no CORS headers (it is for servers and scripts, not browsers). To be called when something changes instead of polling, set up signed webhooks: the events and their payloads are under `webhooks` below, and the guide is at /learn/docs/guides/webhooks.  ## When to use which endpoint  - Find shipments: `list_shipments` (filter by text, status, label, archived flag, creation time or ETA). - Everything about one shipment: `get_shipment`, then `get_shipment_timeline` for tracking events and ETA   revisions, `get_shipment_map` for the route, vessel position and track to draw on a map, `get_shipment_free_time` for demurrage and detention, `list_shipment_documents` and   `list_shipment_packing_lists` for paperwork. - One document: `get_document` for its details, `get_document_data` for the data extracted from it and   `download_document_file` to download the file itself. - Turn a loading sheet, packing list, invoice or bill of lading into data, tracked or not: `upload_document`,   then `get_document_data` once `get_document` says `data_available` is true (or wait for the `document.processed` webhook). - Suppliers, forwarders and customers: `list_companies` (search by name or any spelling) and `get_company`;   pass a company id as `supplier`, `forwarder` or `customer` to `list_shipments`. - What needs attention now: `list_alerts` (open monitoring alerts), `list_checks` (failed and warning   document checks) and `list_free_time_at_risk` (containers close to or past their free time). - Give one of your customers a tracking link for a shipment: `create_shipment_share_link` (send the   customer's own order number as `customer_reference`; asking again for the same one returns the same   link). List a shipment's links with `list_shipment_share_links`, read one with `get_share_link` and   switch one off with `revoke_share_link`. - Set boxes aside for a customer: `list_shipment_preallocations` to see what is taken (and   `preallocated_boxes` on each line of `list_shipment_packing_lists` to see what is free), then   `create_packing_line_preallocation`, `update_preallocation` and `delete_preallocation`. - Correct a shipment's reference, ERP reference, consignor, delivery place, dates, load type or forwarder details:   `update_shipment`; the answer lists what changed. - Tell Trackberry the warehouse is shut (or open against its calendar): `create_warehouse_closure`, undone   with `delete_warehouse_closure`; read them with `list_warehouse_closures`. - Leave a note on a shipment: `append_shipment_note` adds a paragraph and never overwrites a colleague's   text; `replace_shipment_notes` replaces the whole text. - Share how an integration fills an ERP's screens between an organization's computers: `list_erp_setups`,   `get_erp_setup`, `create_erp_setup` and `update_erp_setup`, every version kept. - Which organization and API version a token is bound to: `get_organization`. - Load data into Power BI, Excel or another BI tool: `list_feed_shipments`, `list_feed_events` and   `list_feed_kpis` return whole flat tables (see \"BI feeds\" below).  ## Authentication  Send a token in the `Authorization` header: `Authorization: Bearer tb_...`. A token is `tb_` followed by 40 letters and digits. A member of the organization creates it under Settings, API & webhooks, and it is shown once. A token belongs to one user and one organization and can read what that user can read in that organization. A token has the `read` scope, or `read` and `write`; `write` is chosen at creation and lets it call every endpoint that is not a `GET` (the writes, an ERP sandbox's simulations included), and only while its owner is not a read-only member. It expires after 30 days, 90 days, 1 year or never (chosen at creation), stops working when revoked, and stops working when the user leaves the organization. The organization is implied by the token: there is no organization slug in any URL. The only endpoint that needs no token is `get_openapi_document`.  ## Versioning  The API is versioned. A version is named after its release day, for example `2026-10-01`, and this document describes the latest one (`info.version`). An organization is pinned to the latest version on its first request that has no `Trackberry-Version` header, and every later response has that shape until an organization admin moves the pin forward in settings. To try another published version, send `Trackberry-Version: <version>` on a request: it applies to that request only and does not change the pin. An unknown version is a 400 with code `invalid_version`. Responses carry a `Trackberry-Version` header with the version they were built for.  Additive changes never create a new version: new endpoints, new fields, new optional parameters and new values in a documented enum are added to every version. **Clients must ignore unknown fields** (every object here sets `additionalProperties: true`) and should not fail on an enum value they do not know. Removing or renaming a field, changing a type, unit or meaning, or changing a default filter is a breaking change and only ever ships as a new version.  ## IDs  Object ids are strings shaped `<prefix>_<integer>`, for example `shp_812`. The prefix names the kind of object: `org` organization, `tok` API token, `shp` shipment, `ctr` container, `lbl` label, `leg` shipment leg, `evt` tracking event, `eta` ETA revision, `alr` monitoring alert, `chk` shipment check, `doc` document, `pkl` packing list, `plt` pallet, `pln` packing line, `shl` customer link, `pre` pre-allocation, `whs` warehouse, `wcl` warehouse closure. Treat ids as opaque and pass them back exactly as received. An id with the wrong prefix or from another organization in a path is a 404; a malformed id given as a query parameter is a 400.  ## Lists and paging  List endpoints return `{ \"object\": \"list\", \"data\": [...], \"has_more\": boolean }`. Lists that can grow (`list_shipments`, `list_alerts`, `list_checks`, `list_companies`, `list_shipment_share_links`) are ordered by id, newest first, and use keyset paging: `limit` (1 to 100, default 25) and `starting_after`, the `id` of the last item of the previous page. Keep paging while `has_more` is true. Items that arrive while you page cause no gaps and no repeats. Lists bounded by one shipment or one population (documents, packing lists, free time at risk) are not paged and always have `has_more: false`. Filters that take several values take them as one comma-separated value, for example `status=in_transit,arrived`.  ## Formats  Timestamps are UTC ISO 8601 with a `Z` suffix (`2026-09-29T14:03:00Z`); the only exception is `occurred_at_local`, which keeps the local offset of the place the event happened. Calendar days are `YYYY-MM-DD`. Query parameters that take a time accept either a full date-time or a bare date (midnight UTC). Weights are kilograms, temperatures are degrees Celsius, statuses are lowercase snake_case strings. A field with no value is always present and `null`, never omitted; empty lists are `[]`. A path may end in `.json`; any other extension is a 404, except on the three BI feeds, which also take `.csv`. Unknown query parameters are ignored.  ## BI feeds  `list_feed_shipments`, `list_feed_events` and `list_feed_kpis` (paths under `/feed`) return a whole table in one response instead of a paged list, as CSV (`.csv`) or JSON (`.json`, the default). They use the same Bearer token, so Power BI's Web connector can call them with an `Authorization` header and refresh on a schedule. Column names are `snake_case` and stable; new columns are only ever added at the end. In JSON the body is `{ \"object\": \"feed\", \"name\", \"columns\", \"data\" }`, `data` being one flat object per row. In CSV the first line is the header. Dates are ISO 8601; empty cells are `null` in JSON. The response is streamed, so large organizations are fine. A CSV cell that would run as a formula in a spreadsheet (it starts with `=`, `+`, `-` or `@`, the full-width forms included) is written with a leading apostrophe, and line breaks inside a cell become spaces. CSV starts with a UTF-8 byte order mark. Prefer JSON for Power BI: numbers arrive typed and no locale can misread a decimal point. The token goes in the header only: a token in a URL would end up in logs and browser history.  Feeds are heavy, so each organization runs one at a time (a second request while one is running is a 429 with code `feed_in_progress` and a `Retry-After` header) and a token may request at most 6 feeds a minute. A failure while a feed is streaming ends the connection abnormally, which a client sees as an error and not as a short table. Power BI ignores columns added later until its query is edited.  ## Errors  Every error has the same body, `{ \"error\": { \"type\", \"code\", \"message\", \"param\" } }`, with `param` naming the offending parameter or header when there is one and `null` otherwise. Branch on `code`, show `message` to people. Requests with a body send it as JSON with `Content-Type: application/json` (`create_shipment_share_link`, `create_packing_line_preallocation`, `update_preallocation`, `append_shipment_note`, `replace_shipment_notes`, `update_shipment`, `create_warehouse_closure`, `set_document_relevance`, `move_document`, `recategorize_document`, `create_erp_setup`, `update_erp_setup`), except `upload_document`, `replace_document`, `create_erp_form_reading` and `add_erp_entry_picture`, which are `multipart/form-data`.  ## Retrying writes  Every request that is not a `GET` takes an optional `Idempotency-Key` header: a key you generate, such as a UUID. Retry a write that timed out with the same key and the same request, and you get the first response again, marked `Idempotent-Replayed: true`, instead of doing the write twice. Keys last 24 hours and belong to the token. The same key with a different request is a 400 (`idempotency_key_reused`), and a retry while the first request is still running is a 409 (`idempotency_key_in_progress`). `track_shipment` (where the key is required), `upload_document` and `simulate_shipment_event` keep their own handling of the key, shared by the organization's tokens and without the `Idempotent-Replayed` header: their descriptions say how. So do `send_webhook_test_event` and `redeliver_webhook_delivery`, whose key is kept on the delivery it made, per endpoint, for as long as the delivery (30 days). A replayed request still counts toward the rate limits.  ## Rate limits  600 requests per 5 minutes per token, 1,200 per 5 minutes per IP address across all tokens, and 30 per 5 minutes per IP address for requests that carry no token (this includes `get_openapi_document`), and 120 uploads (`upload_document`, `replace_document`) an hour per token, and 10 re-readings (`recategorize_document`, `reparse_document`) an hour per token, and 30 ERP form pages (`create_erp_form_reading`) an hour per token, and 60 ERP setup writes (`create_erp_setup`, `update_erp_setup`) an hour per token. Past a limit the response is a 429 with a `Retry-After` header giving the seconds to wait.  ## Support  Email support@trackberry.com with what you are building if a missing capability blocks you. 
  *
  * The version of the OpenAPI document: 2026-10-01
  * Contact: support@trackberry.com
@@ -368,579 +368,594 @@ namespace Trackberry.Model
             ErpBlocked = 36,
 
             /// <summary>
+            /// Enum ErpEntryPictureLimit for value: erp_entry_picture_limit
+            /// </summary>
+            ErpEntryPictureLimit = 37,
+
+            /// <summary>
+            /// Enum ErpEntryPicturesExpired for value: erp_entry_pictures_expired
+            /// </summary>
+            ErpEntryPicturesExpired = 38,
+
+            /// <summary>
             /// Enum ErpFormReadingRateLimited for value: erp_form_reading_rate_limited
             /// </summary>
-            ErpFormReadingRateLimited = 37,
+            ErpFormReadingRateLimited = 39,
 
             /// <summary>
             /// Enum ErpNotReady for value: erp_not_ready
             /// </summary>
-            ErpNotReady = 38,
+            ErpNotReady = 40,
 
             /// <summary>
             /// Enum ErpNumberIncomplete for value: erp_number_incomplete
             /// </summary>
-            ErpNumberIncomplete = 39,
+            ErpNumberIncomplete = 41,
 
             /// <summary>
             /// Enum ErpSignoffNotExplicit for value: erp_signoff_not_explicit
             /// </summary>
-            ErpSignoffNotExplicit = 40,
+            ErpSignoffNotExplicit = 42,
 
             /// <summary>
             /// Enum FeedInProgress for value: feed_in_progress
             /// </summary>
-            FeedInProgress = 41,
+            FeedInProgress = 43,
 
             /// <summary>
             /// Enum FiguresVersionRequired for value: figures_version_required
             /// </summary>
-            FiguresVersionRequired = 42,
+            FiguresVersionRequired = 44,
 
             /// <summary>
             /// Enum FileEmpty for value: file_empty
             /// </summary>
-            FileEmpty = 43,
+            FileEmpty = 45,
 
             /// <summary>
             /// Enum FileMissing for value: file_missing
             /// </summary>
-            FileMissing = 44,
+            FileMissing = 46,
 
             /// <summary>
             /// Enum FileTooLarge for value: file_too_large
             /// </summary>
-            FileTooLarge = 45,
+            FileTooLarge = 47,
 
             /// <summary>
             /// Enum FutureDate for value: future_date
             /// </summary>
-            FutureDate = 46,
+            FutureDate = 48,
 
             /// <summary>
             /// Enum HouseBlReference for value: house_bl_reference
             /// </summary>
-            HouseBlReference = 47,
+            HouseBlReference = 49,
 
             /// <summary>
             /// Enum IdempotencyKeyInProgress for value: idempotency_key_in_progress
             /// </summary>
-            IdempotencyKeyInProgress = 48,
+            IdempotencyKeyInProgress = 50,
 
             /// <summary>
             /// Enum IdempotencyKeyRequired for value: idempotency_key_required
             /// </summary>
-            IdempotencyKeyRequired = 49,
+            IdempotencyKeyRequired = 51,
 
             /// <summary>
             /// Enum IdempotencyKeyReused for value: idempotency_key_reused
             /// </summary>
-            IdempotencyKeyReused = 50,
+            IdempotencyKeyReused = 52,
 
             /// <summary>
             /// Enum IdempotencyResponseTooLarge for value: idempotency_response_too_large
             /// </summary>
-            IdempotencyResponseTooLarge = 51,
+            IdempotencyResponseTooLarge = 53,
 
             /// <summary>
             /// Enum InsufficientScope for value: insufficient_scope
             /// </summary>
-            InsufficientScope = 52,
+            InsufficientScope = 54,
 
             /// <summary>
             /// Enum InvalidAlertIds for value: invalid_alert_ids
             /// </summary>
-            InvalidAlertIds = 53,
+            InvalidAlertIds = 55,
 
             /// <summary>
             /// Enum InvalidCode for value: invalid_code
             /// </summary>
-            InvalidCode = 54,
+            InvalidCode = 56,
 
             /// <summary>
             /// Enum InvalidDate for value: invalid_date
             /// </summary>
-            InvalidDate = 55,
+            InvalidDate = 57,
 
             /// <summary>
             /// Enum InvalidGgn for value: invalid_ggn
             /// </summary>
-            InvalidGgn = 56,
+            InvalidGgn = 58,
 
             /// <summary>
             /// Enum InvalidGroup for value: invalid_group
             /// </summary>
-            InvalidGroup = 57,
+            InvalidGroup = 59,
 
             /// <summary>
             /// Enum InvalidPackingLine for value: invalid_packing_line
             /// </summary>
-            InvalidPackingLine = 58,
+            InvalidPackingLine = 60,
 
             /// <summary>
             /// Enum InvalidParameter for value: invalid_parameter
             /// </summary>
-            InvalidParameter = 59,
+            InvalidParameter = 61,
+
+            /// <summary>
+            /// Enum InvalidReservation for value: invalid_reservation
+            /// </summary>
+            InvalidReservation = 62,
 
             /// <summary>
             /// Enum InvalidSchedule for value: invalid_schedule
             /// </summary>
-            InvalidSchedule = 60,
+            InvalidSchedule = 63,
 
             /// <summary>
             /// Enum InvalidToken for value: invalid_token
             /// </summary>
-            InvalidToken = 61,
+            InvalidToken = 64,
 
             /// <summary>
             /// Enum InvalidTransportReference for value: invalid_transport_reference
             /// </summary>
-            InvalidTransportReference = 62,
+            InvalidTransportReference = 65,
 
             /// <summary>
             /// Enum InvalidVersion for value: invalid_version
             /// </summary>
-            InvalidVersion = 63,
+            InvalidVersion = 66,
 
             /// <summary>
             /// Enum InvalidVessel for value: invalid_vessel
             /// </summary>
-            InvalidVessel = 64,
+            InvalidVessel = 67,
 
             /// <summary>
             /// Enum InvalidWeek for value: invalid_week
             /// </summary>
-            InvalidWeek = 65,
+            InvalidWeek = 68,
 
             /// <summary>
             /// Enum IssueNoLongerFiring for value: issue_no_longer_firing
             /// </summary>
-            IssueNoLongerFiring = 66,
+            IssueNoLongerFiring = 69,
 
             /// <summary>
             /// Enum LineNotMappable for value: line_not_mappable
             /// </summary>
-            LineNotMappable = 67,
+            LineNotMappable = 70,
 
             /// <summary>
             /// Enum MissingToken for value: missing_token
             /// </summary>
-            MissingToken = 68,
+            MissingToken = 71,
 
             /// <summary>
             /// Enum MoveFailed for value: move_failed
             /// </summary>
-            MoveFailed = 69,
+            MoveFailed = 72,
 
             /// <summary>
             /// Enum MultipleContainers for value: multiple_containers
             /// </summary>
-            MultipleContainers = 70,
+            MultipleContainers = 73,
 
             /// <summary>
             /// Enum MultiplePackingLists for value: multiple_packing_lists
             /// </summary>
-            MultiplePackingLists = 71,
+            MultiplePackingLists = 74,
 
             /// <summary>
             /// Enum NameTaken for value: name_taken
             /// </summary>
-            NameTaken = 72,
+            NameTaken = 75,
 
             /// <summary>
             /// Enum NoAlert for value: no_alert
             /// </summary>
-            NoAlert = 73,
+            NoAlert = 76,
 
             /// <summary>
             /// Enum NoDocument for value: no_document
             /// </summary>
-            NoDocument = 74,
+            NoDocument = 77,
 
             /// <summary>
             /// Enum NoPackingLines for value: no_packing_lines
             /// </summary>
-            NoPackingLines = 75,
+            NoPackingLines = 78,
 
             /// <summary>
             /// Enum NoSandbox for value: no_sandbox
             /// </summary>
-            NoSandbox = 76,
+            NoSandbox = 79,
 
             /// <summary>
             /// Enum NoShipment for value: no_shipment
             /// </summary>
-            NoShipment = 77,
+            NoShipment = 80,
 
             /// <summary>
             /// Enum NoSuggestion for value: no_suggestion
             /// </summary>
-            NoSuggestion = 78,
+            NoSuggestion = 81,
 
             /// <summary>
             /// Enum NotASibling for value: not_a_sibling
             /// </summary>
-            NotASibling = 79,
+            NotASibling = 82,
 
             /// <summary>
             /// Enum NotASubArticle for value: not_a_sub_article
             /// </summary>
-            NotASubArticle = 80,
+            NotASubArticle = 83,
 
             /// <summary>
             /// Enum NotASupplier for value: not_a_supplier
             /// </summary>
-            NotASupplier = 81,
+            NotASupplier = 84,
 
             /// <summary>
             /// Enum NotAllowed for value: not_allowed
             /// </summary>
-            NotAllowed = 82,
+            NotAllowed = 85,
 
             /// <summary>
             /// Enum NotConfirmed for value: not_confirmed
             /// </summary>
-            NotConfirmed = 83,
+            NotConfirmed = 86,
 
             /// <summary>
             /// Enum NotFailed for value: not_failed
             /// </summary>
-            NotFailed = 84,
+            NotFailed = 87,
 
             /// <summary>
             /// Enum NotFollowable for value: not_followable
             /// </summary>
-            NotFollowable = 85,
+            NotFollowable = 88,
 
             /// <summary>
             /// Enum NotGoodsReceipt for value: not_goods_receipt
             /// </summary>
-            NotGoodsReceipt = 86,
+            NotGoodsReceipt = 89,
 
             /// <summary>
             /// Enum NotHeld for value: not_held
             /// </summary>
-            NotHeld = 87,
+            NotHeld = 90,
 
             /// <summary>
             /// Enum NotImported for value: not_imported
             /// </summary>
-            NotImported = 88,
+            NotImported = 91,
 
             /// <summary>
             /// Enum NotLcl for value: not_lcl
             /// </summary>
-            NotLcl = 89,
+            NotLcl = 92,
 
             /// <summary>
             /// Enum NotMatched for value: not_matched
             /// </summary>
-            NotMatched = 90,
+            NotMatched = 93,
 
             /// <summary>
             /// Enum NotPlanned for value: not_planned
             /// </summary>
-            NotPlanned = 91,
+            NotPlanned = 94,
 
             /// <summary>
             /// Enum NotProposed for value: not_proposed
             /// </summary>
-            NotProposed = 92,
+            NotProposed = 95,
 
             /// <summary>
             /// Enum NotRejected for value: not_rejected
             /// </summary>
-            NotRejected = 93,
+            NotRejected = 96,
 
             /// <summary>
             /// Enum NotRestorable for value: not_restorable
             /// </summary>
-            NotRestorable = 94,
+            NotRestorable = 97,
 
             /// <summary>
             /// Enum NotRunning for value: not_running
             /// </summary>
-            NotRunning = 95,
+            NotRunning = 98,
 
             /// <summary>
             /// Enum NotShareable for value: not_shareable
             /// </summary>
-            NotShareable = 96,
+            NotShareable = 99,
 
             /// <summary>
             /// Enum NotTrackable for value: not_trackable
             /// </summary>
-            NotTrackable = 97,
+            NotTrackable = 100,
 
             /// <summary>
             /// Enum NotTrusted for value: not_trusted
             /// </summary>
-            NotTrusted = 98,
+            NotTrusted = 101,
 
             /// <summary>
             /// Enum NothingToAcknowledge for value: nothing_to_acknowledge
             /// </summary>
-            NothingToAcknowledge = 99,
+            NothingToAcknowledge = 102,
 
             /// <summary>
             /// Enum NothingToMap for value: nothing_to_map
             /// </summary>
-            NothingToMap = 100,
+            NothingToMap = 103,
 
             /// <summary>
             /// Enum OrganicMismatch for value: organic_mismatch
             /// </summary>
-            OrganicMismatch = 101,
+            OrganicMismatch = 104,
 
             /// <summary>
             /// Enum OverlapsExistingRule for value: overlaps_existing_rule
             /// </summary>
-            OverlapsExistingRule = 102,
+            OverlapsExistingRule = 105,
 
             /// <summary>
             /// Enum OwnName for value: own_name
             /// </summary>
-            OwnName = 103,
+            OwnName = 106,
 
             /// <summary>
             /// Enum PackingLineNotOnShipment for value: packing_line_not_on_shipment
             /// </summary>
-            PackingLineNotOnShipment = 104,
+            PackingLineNotOnShipment = 107,
 
             /// <summary>
             /// Enum PendingApproval for value: pending_approval
             /// </summary>
-            PendingApproval = 105,
+            PendingApproval = 108,
 
             /// <summary>
             /// Enum PreviewChanged for value: preview_changed
             /// </summary>
-            PreviewChanged = 106,
+            PreviewChanged = 109,
 
             /// <summary>
             /// Enum ProduceMismatch for value: produce_mismatch
             /// </summary>
-            ProduceMismatch = 107,
+            ProduceMismatch = 110,
 
             /// <summary>
             /// Enum ProductCatalogueDisabled for value: product_catalogue_disabled
             /// </summary>
-            ProductCatalogueDisabled = 108,
+            ProductCatalogueDisabled = 111,
 
             /// <summary>
             /// Enum ProductDiscontinued for value: product_discontinued
             /// </summary>
-            ProductDiscontinued = 109,
+            ProductDiscontinued = 112,
 
             /// <summary>
             /// Enum ProductExists for value: product_exists
             /// </summary>
-            ProductExists = 110,
+            ProductExists = 113,
 
             /// <summary>
             /// Enum ProductNotFound for value: product_not_found
             /// </summary>
-            ProductNotFound = 111,
+            ProductNotFound = 114,
 
             /// <summary>
             /// Enum RaceLost for value: race_lost
             /// </summary>
-            RaceLost = 112,
+            RaceLost = 115,
 
             /// <summary>
             /// Enum RateLimited for value: rate_limited
             /// </summary>
-            RateLimited = 113,
+            RateLimited = 116,
 
             /// <summary>
             /// Enum ReadOnlyMember for value: read_only_member
             /// </summary>
-            ReadOnlyMember = 114,
+            ReadOnlyMember = 117,
 
             /// <summary>
             /// Enum ReextractRateLimited for value: reextract_rate_limited
             /// </summary>
-            ReextractRateLimited = 115,
+            ReextractRateLimited = 118,
 
             /// <summary>
             /// Enum ReferenceExists for value: reference_exists
             /// </summary>
-            ReferenceExists = 116,
+            ReferenceExists = 119,
 
             /// <summary>
             /// Enum ReferenceTaken for value: reference_taken
             /// </summary>
-            ReferenceTaken = 117,
+            ReferenceTaken = 120,
 
             /// <summary>
             /// Enum RefreshTooSoon for value: refresh_too_soon
             /// </summary>
-            RefreshTooSoon = 118,
+            RefreshTooSoon = 121,
 
             /// <summary>
             /// Enum ReservationEnded for value: reservation_ended
             /// </summary>
-            ReservationEnded = 119,
+            ReservationEnded = 122,
 
             /// <summary>
             /// Enum ResourceMissing for value: resource_missing
             /// </summary>
-            ResourceMissing = 120,
+            ResourceMissing = 123,
 
             /// <summary>
             /// Enum RevokeNotAllowed for value: revoke_not_allowed
             /// </summary>
-            RevokeNotAllowed = 121,
+            RevokeNotAllowed = 124,
 
             /// <summary>
             /// Enum RuleInvalid for value: rule_invalid
             /// </summary>
-            RuleInvalid = 122,
+            RuleInvalid = 125,
 
             /// <summary>
             /// Enum SandboxOnly for value: sandbox_only
             /// </summary>
-            SandboxOnly = 123,
+            SandboxOnly = 126,
 
             /// <summary>
             /// Enum SandboxUnavailable for value: sandbox_unavailable
             /// </summary>
-            SandboxUnavailable = 124,
+            SandboxUnavailable = 127,
 
             /// <summary>
             /// Enum ScanBlocked for value: scan_blocked
             /// </summary>
-            ScanBlocked = 125,
+            ScanBlocked = 128,
 
             /// <summary>
             /// Enum SetupLimitReached for value: setup_limit_reached
             /// </summary>
-            SetupLimitReached = 126,
+            SetupLimitReached = 129,
 
             /// <summary>
             /// Enum SharedDocument for value: shared_document
             /// </summary>
-            SharedDocument = 127,
+            SharedDocument = 130,
 
             /// <summary>
             /// Enum ShipmentFrozen for value: shipment_frozen
             /// </summary>
-            ShipmentFrozen = 128,
+            ShipmentFrozen = 131,
 
             /// <summary>
             /// Enum ShipmentFull for value: shipment_full
             /// </summary>
-            ShipmentFull = 129,
+            ShipmentFull = 132,
 
             /// <summary>
             /// Enum ShipmentInWarehouse for value: shipment_in_warehouse
             /// </summary>
-            ShipmentInWarehouse = 130,
+            ShipmentInWarehouse = 133,
 
             /// <summary>
             /// Enum ShipmentIsACopy for value: shipment_is_a_copy
             /// </summary>
-            ShipmentIsACopy = 131,
+            ShipmentIsACopy = 134,
 
             /// <summary>
             /// Enum SimulationInProgress for value: simulation_in_progress
             /// </summary>
-            SimulationInProgress = 132,
+            SimulationInProgress = 135,
 
             /// <summary>
             /// Enum SimulationRateLimited for value: simulation_rate_limited
             /// </summary>
-            SimulationRateLimited = 133,
+            SimulationRateLimited = 136,
 
             /// <summary>
             /// Enum StaleVersion for value: stale_version
             /// </summary>
-            StaleVersion = 134,
+            StaleVersion = 137,
 
             /// <summary>
             /// Enum SuggestionDismissed for value: suggestion_dismissed
             /// </summary>
-            SuggestionDismissed = 135,
+            SuggestionDismissed = 138,
 
             /// <summary>
             /// Enum TokenExpired for value: token_expired
             /// </summary>
-            TokenExpired = 136,
+            TokenExpired = 139,
 
             /// <summary>
             /// Enum TooManyPendingPacks for value: too_many_pending_packs
             /// </summary>
-            TooManyPendingPacks = 137,
+            TooManyPendingPacks = 140,
 
             /// <summary>
             /// Enum UnknownCategory for value: unknown_category
             /// </summary>
-            UnknownCategory = 138,
+            UnknownCategory = 141,
 
             /// <summary>
             /// Enum UnknownFiguresVersion for value: unknown_figures_version
             /// </summary>
-            UnknownFiguresVersion = 139,
+            UnknownFiguresVersion = 142,
 
             /// <summary>
             /// Enum UnknownParameter for value: unknown_parameter
             /// </summary>
-            UnknownParameter = 140,
+            UnknownParameter = 143,
 
             /// <summary>
             /// Enum UnknownPort for value: unknown_port
             /// </summary>
-            UnknownPort = 141,
+            UnknownPort = 144,
 
             /// <summary>
             /// Enum UnknownSupplier for value: unknown_supplier
             /// </summary>
-            UnknownSupplier = 142,
+            UnknownSupplier = 145,
 
             /// <summary>
             /// Enum UnreadableGoodsReceipt for value: unreadable_goods_receipt
             /// </summary>
-            UnreadableGoodsReceipt = 143,
+            UnreadableGoodsReceipt = 146,
 
             /// <summary>
             /// Enum UnsupportedFileType for value: unsupported_file_type
             /// </summary>
-            UnsupportedFileType = 144,
+            UnsupportedFileType = 147,
 
             /// <summary>
             /// Enum UseTransportReferenceEndpoint for value: use_transport_reference_endpoint
             /// </summary>
-            UseTransportReferenceEndpoint = 145,
+            UseTransportReferenceEndpoint = 148,
 
             /// <summary>
             /// Enum VesselRateLimited for value: vessel_rate_limited
             /// </summary>
-            VesselRateLimited = 146,
+            VesselRateLimited = 149,
 
             /// <summary>
             /// Enum WarehouseArchived for value: warehouse_archived
             /// </summary>
-            WarehouseArchived = 147,
+            WarehouseArchived = 150,
 
             /// <summary>
             /// Enum WebhookEndpointDisabled for value: webhook_endpoint_disabled
             /// </summary>
-            WebhookEndpointDisabled = 148,
+            WebhookEndpointDisabled = 151,
 
             /// <summary>
             /// Enum WebhookRateLimited for value: webhook_rate_limited
             /// </summary>
-            WebhookRateLimited = 149,
+            WebhookRateLimited = 152,
 
             /// <summary>
             /// Enum WouldMerge for value: would_merge
             /// </summary>
-            WouldMerge = 150,
+            WouldMerge = 153,
 
             /// <summary>
             /// Enum UnknownDefaultOpenApi for value: unknown_default_open_api
             /// </summary>
-            UnknownDefaultOpenApi = 151
+            UnknownDefaultOpenApi = 154
         }
 
         /// <summary>
@@ -1059,6 +1074,12 @@ namespace Trackberry.Model
             if (value.Equals("erp_blocked"))
                 return CodeEnum.ErpBlocked;
 
+            if (value.Equals("erp_entry_picture_limit"))
+                return CodeEnum.ErpEntryPictureLimit;
+
+            if (value.Equals("erp_entry_pictures_expired"))
+                return CodeEnum.ErpEntryPicturesExpired;
+
             if (value.Equals("erp_form_reading_rate_limited"))
                 return CodeEnum.ErpFormReadingRateLimited;
 
@@ -1127,6 +1148,9 @@ namespace Trackberry.Model
 
             if (value.Equals("invalid_parameter"))
                 return CodeEnum.InvalidParameter;
+
+            if (value.Equals("invalid_reservation"))
+                return CodeEnum.InvalidReservation;
 
             if (value.Equals("invalid_schedule"))
                 return CodeEnum.InvalidSchedule;
@@ -1523,6 +1547,12 @@ namespace Trackberry.Model
             if (value.Equals("erp_blocked"))
                 return CodeEnum.ErpBlocked;
 
+            if (value.Equals("erp_entry_picture_limit"))
+                return CodeEnum.ErpEntryPictureLimit;
+
+            if (value.Equals("erp_entry_pictures_expired"))
+                return CodeEnum.ErpEntryPicturesExpired;
+
             if (value.Equals("erp_form_reading_rate_limited"))
                 return CodeEnum.ErpFormReadingRateLimited;
 
@@ -1591,6 +1621,9 @@ namespace Trackberry.Model
 
             if (value.Equals("invalid_parameter"))
                 return CodeEnum.InvalidParameter;
+
+            if (value.Equals("invalid_reservation"))
+                return CodeEnum.InvalidReservation;
 
             if (value.Equals("invalid_schedule"))
                 return CodeEnum.InvalidSchedule;
@@ -1988,6 +2021,12 @@ namespace Trackberry.Model
             if (value == CodeEnum.ErpBlocked)
                 return "erp_blocked";
 
+            if (value == CodeEnum.ErpEntryPictureLimit)
+                return "erp_entry_picture_limit";
+
+            if (value == CodeEnum.ErpEntryPicturesExpired)
+                return "erp_entry_pictures_expired";
+
             if (value == CodeEnum.ErpFormReadingRateLimited)
                 return "erp_form_reading_rate_limited";
 
@@ -2056,6 +2095,9 @@ namespace Trackberry.Model
 
             if (value == CodeEnum.InvalidParameter)
                 return "invalid_parameter";
+
+            if (value == CodeEnum.InvalidReservation)
+                return "invalid_reservation";
 
             if (value == CodeEnum.InvalidSchedule)
                 return "invalid_schedule";

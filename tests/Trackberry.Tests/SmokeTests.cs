@@ -92,6 +92,19 @@ public class SmokeTests : IDisposable
     }
 
     [PrismFact]
+    public async Task Records_and_reads_an_erp_entry()
+    {
+        var check = new RecordErpEntryRequestChecksInner("Supplier", RecordErpEntryRequestChecksInner.ResultEnum.Verified, expected: "10442", shown: "10442");
+        var answer = await _client.ShipmentActions.RecordErpEntryAsync("shp_812", new RecordErpEntryRequest(Guid.NewGuid(), "figures", DateTimeOffset.UtcNow, "OFFICE-PC-2", new List<RecordErpEntryRequestChecksInner> { check }));
+        // Prism answers with the first of the two.
+        var recorded = answer.Created() ?? answer.Ok();
+        var read = (await _client.Shipments.GetErpEntryAsync("shp_812", recorded!.Id)).Ok();
+
+        Assert.StartsWith("ere_", read!.Id);
+        Assert.NotEmpty(read.Checks);
+    }
+
+    [PrismFact]
     public async Task Reads_the_organization()
     {
         var organization = (await _client.Organization.GetOrganizationAsync()).Ok();
@@ -149,7 +162,7 @@ public class SmokeTests : IDisposable
         Assert.StartsWith("cmp_", result.Company!.Id);
     }
 
-    // Not checked here: upload_document and create_erp_form_reading. Prism 5 throws while parsing the multipart body
+    // Not checked here: upload_document, create_erp_form_reading and add_erp_entry_picture. Prism 5 throws while parsing the multipart body
     // .NET writes (see docs/sdk.md in the Trackberry repository). The unit tests check the
     // body is sent (and sent again on a retry); no test checks it against the real API yet.
 
