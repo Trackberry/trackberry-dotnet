@@ -47,6 +47,8 @@ The client has one property per section of the API reference: `Shipments`, `Ship
 
 If the import runs in more than one place, reserve the shipment first with `ShipmentActions.ReserveShipmentForErpAsync(id, new ReserveShipmentForErpRequest("OFFICE-PC-2"))`. Only the caller that gets an answer enters the shipment; the others get an `InvalidRequestException` with the code `already_reserved`. Send the reservation's id as `ReservationId` with the export, or call `ReleaseErpReservationAsync` when the ERP does not have the shipment. A reservation does not run out.
 
+To keep a record of what was typed into the ERP, send it with `ShipmentActions.RecordErpEntryAsync` afterwards: one check per value, with what was expected, what the ERP showed and whether they match. It is shown on the shipment's page. Make its `Key` once and send the same one with every retry.
+
 [`examples/ErpPolling`](examples/ErpPolling/Program.cs) is the loop above as a program. [`examples/ErpWorker`](examples/ErpWorker/README.md) is the same loop done properly: a worker that keeps its place between runs, handles every case (changes after the import, validation errors, shipments not ready yet, outages) and keeps dates up to date, ready to copy and run against a sandbox.
 
 ### Options
@@ -132,7 +134,7 @@ await foreach (var company in trackberry.ListAllAsync((after, ct) => trackberry.
     Console.WriteLine(company.Name);
 ```
 
-It works with every operation that takes `starting_after`: shipments, pending shipments, messages, customer links, import reports, companies, alerts, checks, warehouses, closures, labels, automation runs, carrier free times, free time rules and tariffs, held emails, products, purchase orders, expected shipments and webhook deliveries. Stop early with `break`; only the pages you read are fetched.
+It works with every operation that takes `starting_after`: shipments, pending shipments, messages, customer links, import reports, companies, alerts, checks, warehouses, closures, labels, automation runs, carrier free times, free time rules and tariffs, held emails, products, purchase orders, expected shipments, ERP entries and webhook deliveries. Stop early with `break`; only the pages you read are fetched.
 
 ## Keeping articles and customers in sync
 
